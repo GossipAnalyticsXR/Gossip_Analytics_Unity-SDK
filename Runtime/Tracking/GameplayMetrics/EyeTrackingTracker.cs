@@ -29,6 +29,27 @@ namespace GossipSDK.Tracking.GameplayMetrics
             public float FixationDurationSeconds { get; set; }
             public string SceneName { get; set; }
             public string TrackingSource { get; set; }
+            // Que CLASE de superficie se miro. Cuatro valores, en minuscula como el
+            // resto de cadenas de la SDK (interaction, eye_gaze, player_movement):
+            //
+            //   object    golpeo algo con InteractableComponent. Hasta hoy, el unico
+            //             caso que llegaba a emitir fijacion.
+            //   ground    suelo, segun EsSuelo (misma regla que IsGroundLike).
+            //   scenery   escenario no accionable: el edificio, las paredes, las
+            //             peanas. Se llama scenery y NO environment porque environment
+            //             ya significa Beta/Dev/Prod en los ajustes de la SDK y en el
+            //             env de cada mensaje del ingest: dos campos con la misma
+            //             palabra en el mismo documento seria un error permanente.
+            //   none      el rayo NO golpeo nada dentro de maxDistance (20 m).
+            //             Se llama none y no sky A PROPOSITO: lo que se mide es un
+            //             fallo de raycast, no el cielo. En una escena cerrada, una
+            //             pared a 25 m tambien da none. Quien lo pinte puede rotularlo
+            //             Sky; el dato dice lo que paso.
+            //
+            // El dato historico no trae el campo. Su ausencia se lee como object, que
+            // es lo unico que podia ser: antes de este cambio no se emitia fijacion de
+            // nada que no estuviera instrumentado.
+            public string HitSurface { get; set; }
             public string TimestampUtc { get; set; }
         }
 

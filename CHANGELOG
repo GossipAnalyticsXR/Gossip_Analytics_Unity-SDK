@@ -1,3 +1,37 @@
+## [2.0.71] - 2026-11
+
+### Added
+- **La mirada que no cae en un objeto declarado tambien abre fijacion.** Hasta aqui
+  `EyeTrackingComponent` llamaba a `RegisterHit` en cada fotograma -asi que la rejilla
+  de calor si veia el suelo- pero solo abria fijacion si el objeto golpeado llevaba
+  `InteractableComponent`. Y el cielo no entraba ni en la rejilla: la rama del fallo
+  del raycast volvia ANTES de `RegisterHit`. Medido en App VR: el 53,5% de los
+  impactos de la 1.1.5 y el 84,2% de los de la 1.1.9 caen fuera de los objetos
+  declarados, y de todo eso no quedaba ni una fijacion.
+  Ahora hay una sola ruta: se clasifica la superficie y se abre fijacion en las
+  cuatro. La fijacion sin golpe se cierra con la deriva angular de siempre
+  -`fixationMaxDriftDegrees`- y su punto se ancla en
+  `origen + direccion * maxDistance`, porque no hay punto de impacto que anotar.
+- **`HitSurface` en el evento `TrackingEye`**, con cuatro valores y solo cuatro:
+  `object`, `ground`, `scenery`, `none`.
+  - `scenery` y no `environment`: `environment` ya significa Beta/Dev/Prod en todo el
+    sistema, y reusar la palabra dejaria el campo ambiguo.
+  - `none` y no `sky`: lo que se mide no es el cielo, es que el raycast no golpeo nada
+    dentro de `maxDistance` -20 m-. Un techo a 25 m da `none` igual que el cielo.
+  - Su ausencia se lee como `object`. No es un apaño: antes de esta version solo lo
+    instrumentado emitia fijacion, asi que `object` es lo unico que un dato anterior
+    podia ser.
+- **`ClasificarSuperficie` decide por hechos, no solo por el nombre.** Da `ground` si
+  el nombre contiene ground/floor/plane/terrain, o si los limites del `Renderer` son
+  planos y grandes -alto menor de 0,5 m y ancho o fondo mayor de 20 m-. Lo que no es
+  objeto ni suelo es `scenery`: el edificio de Hospital mide 23,7 x 11,9 x 24,8 m y
+  no esta instrumentado, asi que cae ahi.
+
+### Changed
+- **La captura de imagen sigue siendo solo de objetos.** `ProcessFixation` vuelve
+  antes de `ShouldSendImage` si la superficie no es `object`. Suelo, escenario y cielo
+  no generan foto: la foto existe para ver QUE objeto se miro.
+
 ## [2.0.70] - 2026-11
 
 ### Changed

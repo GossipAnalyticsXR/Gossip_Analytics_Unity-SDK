@@ -57,6 +57,26 @@ namespace GossipSDK.Components
         private Ray pendingGazeRay;
         private string pendingSource;
 
+        // Las cuatro superficies que puede mirar el rayo. En minuscula, como el resto de
+        // cadenas de la SDK. El porque de cada nombre esta en EyeTrackingTracker.EntityData.
+        private const string SURFACE_OBJECT  = "object";
+        private const string SURFACE_GROUND  = "ground";
+        private const string SURFACE_SCENERY = "scenery";
+        private const string SURFACE_NONE    = "none";
+
+        // La superficie del golpe que espera a emitirse. Va al lado de pendingHit porque
+        // TryEmitFixation emite el pendiente, no el del fotograma en curso: guardarla en
+        // una variable viva la pisaria con la superficie nueva antes de enviarla.
+        private string pendingSurface = SURFACE_OBJECT;
+
+        // El rayo sin golpear nada no tiene GameObject, asi que no cabe en currentObject
+        // ni en el reloj de fixationTimer. Lleva su propio estado, con el MISMO umbral y
+        // la misma deriva angular que una fijacion normal.
+        private bool sinGolpeAbierto;
+        private float sinGolpeTimer;
+        private Vector3 sinGolpeAnchorOrigin;
+        private Vector3 sinGolpeAnchorDir;
+
         private Vector3 lastCamPos;
         private Quaternion lastCamRot;
         private float lastImageTime;
@@ -128,8 +148,30 @@ namespace GossipSDK.Components
                 TryEmitFixation();
                 currentObject = null;
                 fixationTimer = 0f;
+
+                // El rayo no golpea nada dentro de maxDistance. Eso es la superficie
+                // SURFACE_NONE, y abre su propia fijacion: en una escena abierta es el
+                // cielo, y mirarlo un rato largo dice algo. Aqui NO se llama a
+                // RegisterHit: sin impacto no hay celda, y por eso la rejilla del mapa
+                // nunca ha tenido cielo.
+                if (sinGolpeAbierto &&
+                    Vector3.Angle(gazeRay.direction, sinGolpeAnchorDir) <= fixationMaxDriftDegrees)
+                {
+                    sinGolpeTimer += Time.deltaTime;
+                }
+                else
+                {
+                    CerrarSinGolpe(source);
+                    sinGolpeAbierto = true;
+                    sinGolpeTimer = 0f;
+                    sinGolpeAnchorOrigin = gazeRay.origin;
+                    sinGolpeAnchorDir = gazeRay.direction;
+                }
                 return;
             }
+
+            // Volvio a golpear algo: se cierra el tramo de cielo que hubiera abierto.
+            CerrarSinGolpe(source);
 
             heatmap.RegisterHit(hit.point);
 
@@ -141,33 +183,36 @@ namespace GossipSDK.Components
             // objetos de Hospital Zone; los que si estan suman 1.847, el 9,0 %. Mismo patron que el
             // #174 con el rig, pero DESPUES de RegisterHit en vez de antes: el suelo se pinta en el
             // mapa y no se cuenta como objeto mirado.
-            if (hit.collider.GetComponentInParent<InteractableComponent>() == null)
+            // Hasta hoy, un golpe en algo sin InteractableComponent cerraba la fijacion y
+            // no abria ninguna: el suelo se pintaba en el mapa y no se contaba como
+            // mirado. Desde ahora SI abre, con su superficie marcada, porque una mirada
+            // larga al suelo o al edificio dice algo aunque no sea accionable. El criterio
+            // de cuanto es -mucho- NO vive aqui: aqui solo se mide y se manda.
+            //
+            // El umbral y la deriva son los MISMOS que para un objeto a proposito: si
+            // algun dia el suelo necesita otros, que sea una decision escrita, no un
+            // efecto lateral de haberlos duplicado.
+            var superficie = ClasificarSuperficie(hit);
+
+            var golpeaOtro = hit.collider.gameObject != currentObject;
+            var seFueDelSitio = !golpeaOtro && currentObject != null &&
+                (Vector3.Distance(hit.point, fixationAnchorPoint) > fixationMaxDriftMeters ||
+                 Vector3.Angle(gazeRay.direction, fixationAnchorDir) > fixationMaxDriftDegrees);
+
+            if (golpeaOtro || seFueDelSitio)
             {
                 TryEmitFixation();
-                currentObject = null;
+                currentObject = hit.collider.gameObject;
                 fixationTimer = 0f;
+                fixationAnchorPoint = hit.point;
+                fixationAnchorDir = gazeRay.direction;
             }
-            else
-            {
-                var golpeaOtro = hit.collider.gameObject != currentObject;
-                var seFueDelSitio = !golpeaOtro && currentObject != null &&
-                    (Vector3.Distance(hit.point, fixationAnchorPoint) > fixationMaxDriftMeters ||
-                     Vector3.Angle(gazeRay.direction, fixationAnchorDir) > fixationMaxDriftDegrees);
 
-                if (golpeaOtro || seFueDelSitio)
-                {
-                    TryEmitFixation();
-                    currentObject = hit.collider.gameObject;
-                    fixationTimer = 0f;
-                    fixationAnchorPoint = hit.point;
-                    fixationAnchorDir = gazeRay.direction;
-                }
-
-                fixationTimer += Time.deltaTime;
-                pendingHit = hit;
-                pendingGazeRay = gazeRay;
-                pendingSource = source;
-            }
+            fixationTimer += Time.deltaTime;
+            pendingHit = hit;
+            pendingGazeRay = gazeRay;
+            pendingSource = source;
+            pendingSurface = superficie;
 
             if (heatmapTimer >= heatmapFlushInterval)
             {
@@ -185,6 +230,14 @@ namespace GossipSDK.Components
         private void ProcessFixation(RaycastHit hit, Ray gazeRay, string source)
         {
             SendFixation(hit, fixationTimer, source);
+
+            // La FOTO sigue siendo solo de objetos. El suelo y el escenario son el 53 % y
+            // el 84 % de la mirada segun la version -medido el 29-11-2026 en App VR-, asi
+            // que capturarles imagen multiplicaria el volumen de fotos sin anadir nada:
+            // una foto del suelo no se lee. Si algun dia se quiere, que sea una decision
+            // suya, no una herencia de esta.
+            if (pendingSurface != SURFACE_OBJECT)
+                return;
 
             if (!ShouldSendImage(hit, source))
                 return;
@@ -237,9 +290,79 @@ namespace GossipSDK.Components
             {
                 HitObjectName = go.name,
                 HitObjectTag = go.tag,
+                HitSurface = pendingSurface,
                 HitX = hit.point.x,
                 HitY = hit.point.y,
                 HitZ = hit.point.z,
+                FixationDurationSeconds = duration,
+                SceneName = sceneName,
+                TrackingSource = source,
+                TimestampUtc = DateTime.UtcNow.ToString("o")
+            });
+        }
+
+        // La clase de superficie del golpe. Lo instrumentado manda: si lleva
+        // InteractableComponent es object, aunque ademas se llame Ground.
+        private static string ClasificarSuperficie(RaycastHit hit)
+        {
+            var go = hit.collider.gameObject;
+            if (go.GetComponentInParent<InteractableComponent>() != null)
+                return SURFACE_OBJECT;
+            return EsSuelo(go) ? SURFACE_GROUND : SURFACE_SCENERY;
+        }
+
+        // La misma regla que HeatmapOccluderUtility.IsGroundLike, adaptada: alli se parte
+        // de un Renderer y aqui de un collider, asi que el tamano se pide al Renderer si
+        // lo hay y si no se decide solo por el nombre.
+        private static bool EsSuelo(GameObject go)
+        {
+            string n = go.name.ToLowerInvariant();
+            if (n.Contains("ground") || n.Contains("floor") || n.Contains("plane") || n.Contains("terrain"))
+                return true;
+
+            var r = go.GetComponent<Renderer>();
+            if (r != null)
+            {
+                Vector3 s = r.bounds.size;
+                if (s.y < 0.5f && (s.x > 20f || s.z > 20f))
+                    return true;
+            }
+            return false;
+        }
+
+        // Cierra el tramo de mirada sin golpe, si llego al umbral.
+        private void CerrarSinGolpe(string source)
+        {
+            if (!sinGolpeAbierto)
+                return;
+
+            if (sinGolpeTimer >= fixationThreshold)
+                SendFixationSinGolpe(sinGolpeTimer, source);
+
+            sinGolpeAbierto = false;
+            sinGolpeTimer = 0f;
+        }
+
+        // Sin golpe no hay punto de impacto. Se manda el extremo del rayo, a maxDistance
+        // del origen: no es donde choco -no choco-, pero conserva HACIA DONDE miraba, y
+        // eso es lo que permite que dos tramos de cielo en direcciones distintas no se
+        // amontonen en el mismo sitio al agregarse por posicion.
+        private void SendFixationSinGolpe(float duration, string source)
+        {
+            var tracker = Gossip.Instance?.EyeTrackingTracker;
+            if (tracker == null)
+                return;
+
+            Vector3 p = sinGolpeAnchorOrigin + sinGolpeAnchorDir * maxDistance;
+
+            tracker.Capture(new Tracking.GameplayMetrics.EyeTrackingTracker.EntityData
+            {
+                HitObjectName = string.Empty,
+                HitObjectTag = string.Empty,
+                HitSurface = SURFACE_NONE,
+                HitX = p.x,
+                HitY = p.y,
+                HitZ = p.z,
                 FixationDurationSeconds = duration,
                 SceneName = sceneName,
                 TrackingSource = source,
