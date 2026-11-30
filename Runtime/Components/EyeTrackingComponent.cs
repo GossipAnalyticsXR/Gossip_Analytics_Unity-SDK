@@ -87,31 +87,32 @@ namespace GossipSDK.Components
         private readonly RaycastHit[] gazeHits = new RaycastHit[16];
 
         // ============================================================
-        // DIAGNOSTICO TEMPORAL - 30-nov-2026. Se quita en cuanto se sepa la causa.
+        // DIAGNOSTICO TEMPORAL - act. 30-nov-2026. Se quita cuando la puerta pase.
         //
-        // Por que existe: con la 2.0.71 las fijaciones de OBJETO cayeron a cero.
-        // Medido en App VR: 5, 9, 35 y 15 fijaciones de objeto los dias 22, 24, 25 y
-        // 28 de noviembre; 0 el dia 30, en tres sesiones, una de ellas mirando fijo el
-        // cerebro diez segundos. Ese mismo dia el total subio a 173 fijaciones, 167 de
-        // ojo: la SDK emite MAS que nunca, pero ninguna de objeto.
+        // CORRECCION de lo que decia este bloque antes: afirmaba que fallaba la
+        // DETECCION y no la direccion. Era falso, y lo afirme sobre un origen que habia
+        // supuesto en vez de medido. Medido despues sobre la carga util cruda de
+        // TrackingEye: el rayo de ojo arrancaba en (0, 0.00, 0) -el origen del mundo, a
+        // nivel de suelo- y el de cabeza, del mismo run, en (0, 1.15, 0). La causa era
+        // que MetaEyeGazeProvider no asignaba TrackingMode, y se arreglo en la 2.0.73:
+        // con ella el origen pasa a (0, 1.40, 0) con 8,8 mm de error.
         //
-        // Y el rayo SI apuntaba. Dos anclas de -none- quedaron a 2,05 y 2,61 grados del
-        // centro del cerebro, que subtiende 4,05 grados a 2,83 m, y las dos se
-        // registraron como fallo de raycast. Asi que lo que falla es la DETECCION, no la
-        // direccion. El origen tambien esta verificado: 21 de las 28 anclas caen a
-        // 20,00 +-0,5 m de (0 / 1,6 / 0), que es lo que el codigo pone a maxDistance.
+        // Y estos contadores, en la sesion de la 2.0.73, descartaron tres hipotesis mias:
+        //   todosDelRig = 0 siempre  -> las manos NUNCA se comieron el rayo.
+        //   buferLleno  = 0 siempre  -> el bufer de 16 nunca se lleno.
+        //   devueltosMax = 1         -> el rayo devuelve UN collider, no varios.
+        // Siguen aqui porque son los que dicen QUE se golpea: ultimoGolpe destapo que lo
+        // que intercepta la mirada al organo es el Socket, un collider TRIGGER de 20 a
+        // 30 cm que lo envuelve. De ahi el QueryTriggerInteraction.Ignore de esta version.
         //
-        // Lo que estos contadores separan, y que el dato servido NO puede separar -una
-        // casilla de 0,8 m a 20 m no resuelve un objeto de 20 cm-:
+        // Que mide cada uno:
         //   sinImpacto       RaycastNonAlloc devolvio 0: no hay nada en el rayo.
-        //   todosDelRig      devolvio impactos y TODOS se descartaron por ser del rig.
-        //                    Esta es la hipotesis: las manos se comen el rayo.
-        //   buferLleno       count llego a 16. RaycastNonAlloc NO garantiza los mas
-        //                    cercanos, asi que el cerebro pudo quedarse fuera del bufer.
+        //   todosDelRig      devolvio impactos y todos se descartaron por ser del rig.
+        //   buferLleno       count llego a 16; RaycastNonAlloc no garantiza los mas
+        //                    cercanos, asi que algo pudo quedar fuera del bufer.
         //   conSuperviviente hubo golpe bueno, y ultimoGolpe dice de que.
         //
         // NO cambia comportamiento: solo cuenta y escribe un resumen por segundo.
-        // ============================================================
         private float diagTimer;
         private int diagFrames;
         private int diagSinImpacto;
@@ -430,7 +431,14 @@ namespace GossipSDK.Components
 
             Transform selfRoot = cam != null ? cam.root : null;
 
-            int count = Physics.RaycastNonAlloc(ray, gazeHits, maxDistance, raycastLayers);
+            // QueryTriggerInteraction.Ignore: un trigger es un volumen de interaccion,
+            // no una superficie que se mira. Medido el 30-nov en el visor con la 2.0.73:
+            // la mirada al cerebro golpeaba Socket -SphereCollider de 20 a 30 cm, con
+            // m_IsTrigger a 1- que lo envuelve, y salia como scenery en vez de object.
+            // Sin esto, la fijacion de objeto no puede existir en una escena que use
+            // sockets de XRI, que son triggers por construccion.
+            int count = Physics.RaycastNonAlloc(ray, gazeHits, maxDistance, raycastLayers,
+                QueryTriggerInteraction.Ignore);
             diagFrames++;
             if (count > diagDevueltosMax)
                 diagDevueltosMax = count;

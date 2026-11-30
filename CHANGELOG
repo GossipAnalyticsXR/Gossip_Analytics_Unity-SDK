@@ -1,3 +1,34 @@
+## [2.0.74] - 2026-11
+
+### Fixed
+- **La mirada a un organo declarado salia como `scenery`: el rayo golpeaba el collider
+  TRIGGER que lo envuelve, no el objeto.** `Physics.RaycastNonAlloc` sin el ultimo
+  argumento obedece al ajuste global `Physics.queriesHitTriggers`, asi que que el rayo de
+  mirada vea o no los triggers dependia de la configuracion del proyecto del cliente y no
+  de la SDK. Ahora la llamada pasa `QueryTriggerInteraction.Ignore` explicito
+  -`EyeTrackingComponent:440`-: un trigger es un volumen de interaccion, no una superficie
+  que se mira.
+
+  **Medido en el visor con la 2.0.73, escena Hospital, sesion de 15 s mirando el cerebro:**
+  el rayo de ojo ya arranca bien -(0, 1.40, 0), 8,8 mm de error- y llega al organo
+  -(0.49, 1.23, 2.59), con el Brain en (0.516, 1.209, 2.756)-, pero las cinco fijaciones
+  salen con `HitSurface: scenery` y `HitObjectName: Socket`, la mas larga de 6,27 s. En esa
+  escena los cuatro Socket son `SphereCollider` de 0,20 a 0,30 m de radio con
+  `m_IsTrigger: 1` y activos, envolviendo organos cuyos `BoxCollider` miden unos 0,20 m: el
+  trigger tapa al objeto. Y los contadores de diagnostico dan `devueltosMax = 1`, o sea que
+  el rayo devuelve UN collider, no una lista donde el bueno quedara detras.
+
+  Esto no es una particularidad de una escena: los sockets de XR Interaction Toolkit son
+  triggers por construccion, asi que sin este cambio la fijacion de objeto no puede existir
+  en ninguna escena que los use.
+
+### Changed
+- El bloque de comentario del diagnostico de `EyeTrackingComponent` decia que lo que fallaba
+  era la deteccion y no la direccion. **Era falso** -se afirmo sobre un origen supuesto, no
+  medido- y se publico dentro de la 2.0.73. Queda corregido en el mismo sitio, con el origen
+  real medido y con lo que cada contador descarto. Los contadores se quedan una version mas,
+  porque son los que han dicho QUE se golpea; se iran cuando la puerta pase.
+
 ## [2.0.73] - 2026-11
 
 ### Fixed
