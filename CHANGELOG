@@ -1,3 +1,39 @@
+## [2.0.73] - 2026-11
+
+### Fixed
+- **El rayo de mirada de Meta arrancaba en el origen del mundo, a nivel de suelo, y no en
+  el ojo.** `MetaEyeGazeProvider` creaba su `OVREyeGaze` y le asignaba `Eye`, pero nunca
+  `TrackingMode`. Ese campo no tiene inicializador -`OVREyeGaze:87`-, asi que valia el
+  primer miembro del enum, `HeadSpace`; con `HeadSpace` el pose se convierte a espacio de
+  CABEZA -`:175-176`- y acto seguido se asigna a `transform.position`, que es MUNDO
+  -`:183-186`-. Una posicion en espacio de cabeza es de centimetros, asi que puesta como
+  mundo cae junto al origen. Ahora se pide `WorldSpace`, y `OVREyeGaze` hace
+  `pose.ToWorldSpacePose(Camera.main)` -`:178-179`-, que es la misma conversion que
+  `OpenXREyeGazeProvider` se hace a mano en su `:53-57`.
+
+  **Medido, tres sesiones distintas, sobre la carga util cruda de `TrackingEye`** -el
+  origen se despeja de `HitX/Y/Z` porque el punto se pone a `maxDistance` exactos del
+  origen-:
+
+  | fuente | origen del rayo | error medio |
+  |---|---|---|
+  | `head` | (0, **1,15**, 0) | 0,055 m |
+  | `eye` | (0, **0,00**, 0) | **0,004 a 0,006 m** |
+
+  Y el sintoma: desde la 2.0.71 las fijaciones de superficie `object` estaban a **cero**.
+  En App VR habia 5, 9, 35 y 15 los dias 22, 24, 25 y 28 de noviembre, y 0 el dia 30 en
+  cuatro sesiones, dos de ellas mirando fijo un organo diez y quince segundos. Con el ojo
+  arrancando en el suelo, el rayo no llegaba a los organos: la mirada de 15 s al cerebro
+  quedo registrada como un `none` de 8,18 s. El control fue la fuente `head` del mismo
+  run, que si acerto un collider de la escena.
+
+  La 2.0.72 confirmo cual de los dos proveedores servia:
+  `[Gossip][eye-provider] serving=MetaEyeGazeProvider`.
+
+### Removed
+- El log de diagnostico de `CompositeEyeGazeProvider` que introdujo la 2.0.72. Ya dijo lo
+  que tenia que decir, y el fichero queda identico byte a byte al de la 2.0.71.
+
 ## [2.0.72] - 2026-11
 
 ### Added
