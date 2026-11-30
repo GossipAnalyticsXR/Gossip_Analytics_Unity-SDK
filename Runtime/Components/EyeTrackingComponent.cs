@@ -86,6 +86,43 @@ namespace GossipSDK.Components
         // es de sobra; si alguna vez se llenara, se toma el mas cercano de esos 16.
         private readonly RaycastHit[] gazeHits = new RaycastHit[16];
 
+        // ============================================================
+        // DIAGNOSTICO TEMPORAL - 30-nov-2026. Se quita en cuanto se sepa la causa.
+        //
+        // Por que existe: con la 2.0.71 las fijaciones de OBJETO cayeron a cero.
+        // Medido en App VR: 5, 9, 35 y 15 fijaciones de objeto los dias 22, 24, 25 y
+        // 28 de noviembre; 0 el dia 30, en tres sesiones, una de ellas mirando fijo el
+        // cerebro diez segundos. Ese mismo dia el total subio a 173 fijaciones, 167 de
+        // ojo: la SDK emite MAS que nunca, pero ninguna de objeto.
+        //
+        // Y el rayo SI apuntaba. Dos anclas de -none- quedaron a 2,05 y 2,61 grados del
+        // centro del cerebro, que subtiende 4,05 grados a 2,83 m, y las dos se
+        // registraron como fallo de raycast. Asi que lo que falla es la DETECCION, no la
+        // direccion. El origen tambien esta verificado: 21 de las 28 anclas caen a
+        // 20,00 +-0,5 m de (0 / 1,6 / 0), que es lo que el codigo pone a maxDistance.
+        //
+        // Lo que estos contadores separan, y que el dato servido NO puede separar -una
+        // casilla de 0,8 m a 20 m no resuelve un objeto de 20 cm-:
+        //   sinImpacto       RaycastNonAlloc devolvio 0: no hay nada en el rayo.
+        //   todosDelRig      devolvio impactos y TODOS se descartaron por ser del rig.
+        //                    Esta es la hipotesis: las manos se comen el rayo.
+        //   buferLleno       count llego a 16. RaycastNonAlloc NO garantiza los mas
+        //                    cercanos, asi que el cerebro pudo quedarse fuera del bufer.
+        //   conSuperviviente hubo golpe bueno, y ultimoGolpe dice de que.
+        //
+        // NO cambia comportamiento: solo cuenta y escribe un resumen por segundo.
+        // ============================================================
+        private float diagTimer;
+        private int diagFrames;
+        private int diagSinImpacto;
+        private int diagTodosDelRig;
+        private int diagConSuperviviente;
+        private int diagBufferLleno;
+        private int diagDevueltosMax;
+        private int diagDescartadosMax;
+        private string diagUltimoNombre = "-";
+        private readonly string[] diagNombresRig = new string[3] { "-", "-", "-" };
+
         private const string SOURCE_EYE = "eye";
         private const string SOURCE_HEAD = "head";
 
@@ -394,8 +431,20 @@ namespace GossipSDK.Components
             Transform selfRoot = cam != null ? cam.root : null;
 
             int count = Physics.RaycastNonAlloc(ray, gazeHits, maxDistance, raycastLayers);
+            diagFrames++;
+            if (count > diagDevueltosMax)
+                diagDevueltosMax = count;
+            if (count >= gazeHits.Length)
+                diagBufferLleno++;
+
             if (count <= 0)
+            {
+                diagSinImpacto++;
+                DiagResumen();
                 return false;
+            }
+
+            int diagDescartados = 0;
 
             float bestDistance = float.MaxValue;
             bool found = false;
@@ -407,7 +456,12 @@ namespace GossipSDK.Components
                     continue;
 
                 if (selfRoot != null && candidate.transform.IsChildOf(selfRoot))
+                {
+                    if (diagDescartados < 3)
+                        diagNombresRig[diagDescartados] = candidate.name;
+                    diagDescartados++;
                     continue;
+                }
 
                 if (gazeHits[i].distance < bestDistance)
                 {
@@ -417,7 +471,47 @@ namespace GossipSDK.Components
                 }
             }
 
+            if (found)
+            {
+                diagConSuperviviente++;
+                diagUltimoNombre = hit.collider.name;
+            }
+            else
+            {
+                diagTodosDelRig++;
+            }
+
+            if (diagDescartados > diagDescartadosMax)
+                diagDescartadosMax = diagDescartados;
+
+            DiagResumen();
             return found;
+        }
+
+        // Un log por fotograma a 72 Hz no se puede leer y falsearia la medida por el
+        // coste de escribir, asi que esto resume una vez por segundo.
+        private void DiagResumen()
+        {
+            diagTimer += Time.deltaTime;
+            if (diagTimer < 1f)
+                return;
+            diagTimer = 0f;
+
+            Debug.Log(string.Format(
+                "[Gossip][diag-raycast] fotogramas={0} sinImpacto={1} todosDelRig={2}"
+                + " conSuperviviente={3} buferLleno={4} devueltosMax={5}"
+                + " descartadosMax={6} ultimoGolpe={7} rig=[{8} | {9} | {10}]",
+                diagFrames, diagSinImpacto, diagTodosDelRig, diagConSuperviviente,
+                diagBufferLleno, diagDevueltosMax, diagDescartadosMax, diagUltimoNombre,
+                diagNombresRig[0], diagNombresRig[1], diagNombresRig[2]));
+
+            diagFrames = 0;
+            diagSinImpacto = 0;
+            diagTodosDelRig = 0;
+            diagConSuperviviente = 0;
+            diagBufferLleno = 0;
+            diagDevueltosMax = 0;
+            diagDescartadosMax = 0;
         }
 
         private void OnDisable()

@@ -1,3 +1,26 @@
+## [2.0.72] - 2026-11
+
+### Added
+- **El Composite de mirada dice cual de sus proveedores sirve el rayo.** No lo decia
+  nadie: `MetaEyeGazeProvider` y `OpenXREyeGazeProvider` etiquetan los dos `eye`, asi que
+  ni el campo `TrackingSource` del mensaje ni ningun log permitian saber cual respondia.
+  Se escribe solo al CAMBIAR de proveedor, porque `TryGetEyeGaze` corre en cada fotograma.
+
+  Por que hace falta, medido el 30-nov en el visor sobre la carga util cruda de
+  `TrackingEye`, mismo run y segundos de diferencia -el origen del rayo se despeja de
+  `HitX/Y/Z` porque el punto se pone a `maxDistance` exactos del origen-:
+
+  | fuente | n | origen del rayo | error medio |
+  |---|---|---|---|
+  | `head` | 3 | (0, **1,15**, 0) | 0,055 m |
+  | `eye` | 3 | (0, **0,00**, 0) | **0,004 m** |
+
+  Los rayos de cabeza arrancan a altura de cabeza; los de ojo, en el suelo, con 4 mm de
+  error. La fuente `head` del mismo run es el control y sale correcta, asi que el defecto
+  esta en la cadena del proveedor de ojo. Lo que faltaba era el nombre, y esto lo da.
+
+  Es un diagnostico temporal y se quita en cuanto se sepa la respuesta.
+
 ## [2.0.71] - 2026-11
 
 ### Added
