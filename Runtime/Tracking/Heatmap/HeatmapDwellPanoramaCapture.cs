@@ -46,10 +46,23 @@ namespace GossipSDK.Heatmaps
         [SerializeField] private int equirectH = 2048;
         [SerializeField] private int jpgQuality = 85;
 
-        // Hands/controllers/body always sit right next to the head (the capture point), so
-        // any renderer whose bounds center is within this radius is hidden for the
-        // duration of the trickle and restored right after. Same rule as the setup baseline.
-        private const float HandHideRadius = 0.8f;
+        // Lo que no debe salir en la panoramica es el propio jugador: manos, mandos y
+        // cuerpo. Hasta la 2.0.74 eso se decidia por DISTANCIA -todo renderer a menos de
+        // 0,8 m del punto de captura-, y esa regla no distingue una mano de un objeto de
+        // la escena.
+        //
+        // Medido el 30-11-2026 en Hospital 1.1.9: el cerebro, quieto en su pedestal en
+        // (0.516, 1.209, 2.756), quedo a 0,783 m de la captura de las 06:58:51 y
+        // desaparecio de la foto; en la de las 21:16:54, con la cabeza 49 cm mas alta,
+        // quedo a 0,824 m y salio. Contrastado con las cuatro capturas de esa escena en
+        // las que se ven los pedestales: 4 de 4. Lo que la regla borraba no eran manos,
+        // era el objeto que el usuario tenia mas cerca, o sea justo el que miraba.
+        //
+        // Ahora se decide por PERTENENCIA: manos, mandos, cuerpo y la camara del jugador
+        // cuelgan del mismo rig de tracking; la escena no. Ese arbol es el discriminante
+        // y no depende de donde se ponga el usuario. Si una app cuelga sus manos fuera
+        // del rig de la camara, saldran en la foto: eso es cosmetico y se arregla en la
+        // app; borrar contenido medido no se arregla en ningun sitio.
 
         private readonly List<Vector3> capturedZones = new List<Vector3>();
 
@@ -148,17 +161,21 @@ namespace GossipSDK.Heatmaps
             faceRT = new RenderTexture(faceSize, faceSize, 24, RenderTextureFormat.ARGB32);
             faceTex = new Texture2D(faceSize, faceSize, TextureFormat.RGB24, false);
 
-            // Collect VR hands/controllers/body renderers near the capture point; hidden
-            // per-face around each cam.Render() (see RenderFace) so the user's own view never
-            // loses them for a whole frame -- only the capture camera's view does.
+            // Solo se oculta lo que cuelga del rig del jugador. Ver la nota de la cabecera.
             hiddenRenderers = new List<Renderer>();
-            var sceneRenderers = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
-            foreach (var rend in sceneRenderers)
+            var playerRoot = cachedMainCamera != null ? cachedMainCamera.transform.root : null;
+            if (playerRoot != null)
             {
-                if (rend == null || !rend.enabled) continue;
-                if ((rend.bounds.center - captureAnchor).sqrMagnitude <= HandHideRadius * HandHideRadius)
+                var sceneRenderers = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+                foreach (var rend in sceneRenderers)
                 {
-                    hiddenRenderers.Add(rend);
+                    if (rend == null || !rend.enabled) continue;
+                    // IsChildOf devuelve true tambien para el propio transform, asi que un
+                    // renderer colgado de la camara tampoco sale.
+                    if (rend.transform.IsChildOf(playerRoot))
+                    {
+                        hiddenRenderers.Add(rend);
+                    }
                 }
             }
         }

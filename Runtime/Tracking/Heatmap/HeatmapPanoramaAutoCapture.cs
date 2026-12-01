@@ -88,18 +88,28 @@ cam.transform.position = capturePos;
 
 RenderTexture faceRT = new RenderTexture(faceSize, faceSize, 24, RenderTextureFormat.ARGB32);
 Texture2D faceTex = new Texture2D(faceSize, faceSize, TextureFormat.RGB24, false);
-// Collect VR hands/controllers/body renderers near the capture point; hidden
-// per-face around each cam.Render() below so the user's own view never loses
-// them for a whole frame -- only the capture camera's view does.
-const float HandHideRadius = 0.8f;
+// Lo que no debe salir en la panoramica es el propio jugador: manos, mandos y cuerpo.
+// Hasta la 2.0.74 se decidia por DISTANCIA -todo renderer a menos de 0,8 m del punto
+// de captura-, y esa regla no distingue una mano de un objeto de la escena: medido el
+// 30-11-2026 en Hospital 1.1.9, el cerebro quieto en su pedestal quedo a 0,783 m de la
+// captura de las 06:58:51 y desaparecio de la foto; con la cabeza 49 cm mas alta quedo
+// a 0,824 m y salio. Ahora se decide por PERTENENCIA al rig de tracking, que es lo que
+// de verdad separa al jugador de la escena. La nota larga esta en
+// HeatmapDwellPanoramaCapture, que llevaba la misma regla.
 var hidden = new System.Collections.Generic.List<Renderer>();
-var sceneRenderers = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
-foreach (var rend in sceneRenderers)
+var playerCam = Camera.main;
+var playerRoot = playerCam != null ? playerCam.transform.root : transform.root;
+if (playerRoot != null)
 {
-    if (rend == null || !rend.enabled) continue;
-    if ((rend.bounds.center - capturePos).sqrMagnitude <= HandHideRadius * HandHideRadius)
+    var sceneRenderers = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+    foreach (var rend in sceneRenderers)
     {
-        hidden.Add(rend);
+        if (rend == null || !rend.enabled) continue;
+        // IsChildOf devuelve true tambien para el propio transform.
+        if (rend.transform.IsChildOf(playerRoot))
+        {
+            hidden.Add(rend);
+        }
     }
 }
 // Las seis caras, dentro del mismo fotograma: no hay yield en el bucle, asi que

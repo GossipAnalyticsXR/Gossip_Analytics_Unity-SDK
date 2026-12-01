@@ -1,3 +1,22 @@
+## [2.0.75] - 2026-12
+
+### Fixed
+- **La panoramica borraba el objeto que el usuario tenia mas cerca.** Para que las
+  manos y el cuerpo del jugador no salgan en la foto, los dos captadores de
+  panoramica apagaban todo renderer cuyo `bounds.center` estuviera a menos de 0,8 m
+  del punto de captura. Esa regla es de distancia, no de identidad, y no distingue una
+  mano de un objeto de la escena.
+
+  Medido el 30-11-2026 en Hospital 1.1.9: el cerebro, quieto en su pedestal en
+  (0.516, 1.209, 2.756), quedo a 0,783 m de la captura de las 06:58:51 y desaparecio
+  de la foto -barrida la esfera completa 360x180-; en la de las 21:16:54, con la
+  cabeza 49 cm mas alta, quedo a 0,824 m y salio. Contrastado con las cuatro capturas
+  de esa escena en las que se ven los pedestales: 4 de 4.
+
+  Ahora se oculta lo que cuelga del rig de tracking del jugador, que es lo que de
+  verdad lo separa de la escena. Afecta a `HeatmapDwellPanoramaCapture` y a
+  `HeatmapPanoramaAutoCapture`.
+
 ## [2.0.74] - 2026-11
 
 ### Fixed
