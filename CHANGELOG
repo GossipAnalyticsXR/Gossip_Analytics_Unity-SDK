@@ -1,3 +1,32 @@
+## [2.0.76] - 2026-12
+
+### Added
+- **Cada fijacion de mirada lleva ahora el rayo que la produjo.** Seis campos nuevos en
+  el registro: `OriginX/Y/Z` y `DirX/Y/Z`, el origen y la direccion unitaria del MISMO
+  rayo del que ya salian `HitX/Y/Z`, tomados en el mismo fotograma.
+
+  El rayo ya existia dentro del componente: `pendingGazeRay` se guardaba junto a
+  `pendingHit` y `pendingSurface` porque la fijacion que se emite no es la del fotograma
+  en curso, y `ProcessFixation` ya lo recibia. Solo faltaba pasarlo al registro. No es la
+  pose de la camara al capturar la foto: para la fuente `head` el rayo sale de
+  `XRBootstrap.HeadPose`, no de la camara.
+
+  Para que sirve: sin el origen, un punto de mirada en el suelo no se puede situar
+  respecto a los pies del jugador, y mirar al suelo mientras se navega no se distingue de
+  mirarselos quieto. La posicion de `playertrackings` no sirve para eso, y esta medido:
+  mediana de 3,09 s entre muestras -921 intervalos, 971 puntos, 50 sesiones, 0 sin marca
+  de tiempo- contra una fijacion real de 0,43 s de mediana. Siete veces mas gruesa.
+
+  Autocomprobacion del campo: en las fijaciones sin impacto (`HitSurface` = `none`) el
+  punto que se manda ES `origen + direccion * maxDistance`, con `maxDistance = 20f`, asi que
+  `|punto - origen|` tiene que dar 20 m.
+
+  Afecta a `EyeTrackingComponent` y `EyeTrackingTracker`. Requiere la ingesta con los
+  campos, ya desplegada.
+
+  No cambia nada mas: ni un umbral, ni el criterio de fijacion, ni un campo que
+  desaparezca. 2.0.75 seguia funcionando igual sin ellos.
+
 ## [2.0.75] - 2026-12
 
 ### Fixed

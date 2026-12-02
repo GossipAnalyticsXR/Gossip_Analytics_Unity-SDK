@@ -51,6 +51,23 @@ namespace GossipSDK.Tracking.GameplayMetrics
             // nada que no estuviera instrumentado.
             public string HitSurface { get; set; }
             public string TimestampUtc { get; set; }
+
+            // El rayo que produjo esta fijacion: origen y direccion UNITARIA, del mismo
+            // rayo del que sale HitX/Y/Z y en el mismo fotograma. No es la pose de la
+            // camara al capturar la foto: es pendingGazeRay, el rayo que TryEmitFixation
+            // tenia pendiente, porque la fijacion que se emite no es la del fotograma en
+            // curso.
+            //
+            // Para que sirve: sin el origen no hay distancia de mirada, y un punto de
+            // suelo no se puede situar respecto a los pies. En las filas con HitSurface
+            // none el punto ES origen + direccion * 20, asi que |punto - origen| tiene
+            // que dar 20 m exactos: esa es la autocomprobacion del campo.
+            public float OriginX { get; set; }
+            public float OriginY { get; set; }
+            public float OriginZ { get; set; }
+            public float DirX { get; set; }
+            public float DirY { get; set; }
+            public float DirZ { get; set; }
         }
 
         [Serializable]

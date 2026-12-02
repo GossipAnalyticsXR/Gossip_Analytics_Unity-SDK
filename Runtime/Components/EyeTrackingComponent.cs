@@ -267,7 +267,7 @@ namespace GossipSDK.Components
 
         private void ProcessFixation(RaycastHit hit, Ray gazeRay, string source)
         {
-            SendFixation(hit, fixationTimer, source);
+            SendFixation(hit, gazeRay, fixationTimer, source);
 
             // La FOTO sigue siendo solo de objetos. El suelo y el escenario son el 53 % y
             // el 84 % de la mirada segun la version -medido el 29-11-2026 en App VR-, asi
@@ -316,7 +316,7 @@ namespace GossipSDK.Components
             lastCamRot = cam.rotation;
         }
 
-        private void SendFixation(RaycastHit hit, float duration, string source)
+        private void SendFixation(RaycastHit hit, Ray gazeRay, float duration, string source)
         {
             var tracker = Gossip.Instance?.EyeTrackingTracker;
             if (tracker == null)
@@ -335,6 +335,12 @@ namespace GossipSDK.Components
                 FixationDurationSeconds = duration,
                 SceneName = sceneName,
                 TrackingSource = source,
+                OriginX = gazeRay.origin.x,
+                OriginY = gazeRay.origin.y,
+                OriginZ = gazeRay.origin.z,
+                DirX = gazeRay.direction.x,
+                DirY = gazeRay.direction.y,
+                DirZ = gazeRay.direction.z,
                 TimestampUtc = DateTime.UtcNow.ToString("o")
             });
         }
@@ -404,6 +410,12 @@ namespace GossipSDK.Components
                 FixationDurationSeconds = duration,
                 SceneName = sceneName,
                 TrackingSource = source,
+                OriginX = sinGolpeAnchorOrigin.x,
+                OriginY = sinGolpeAnchorOrigin.y,
+                OriginZ = sinGolpeAnchorOrigin.z,
+                DirX = sinGolpeAnchorDir.x,
+                DirY = sinGolpeAnchorDir.y,
+                DirZ = sinGolpeAnchorDir.z,
                 TimestampUtc = DateTime.UtcNow.ToString("o")
             });
         }
