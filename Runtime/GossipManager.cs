@@ -160,6 +160,7 @@ private bool panoramaCreated;
                 Gossip.UserPostureTracker, Gossip.UserEventTracker, Gossip.UserBalanceTracker,
                 Gossip.HandControllerTracker,
                 Gossip.MicPermissionTracker,
+                Gossip.EyePermissionTracker,
 
                 // Los eventos de ciclo de vida de sesion viajaban SOLO en el reenvio de
                 // 30 s (Gossip.resendIntervalSeconds), no en este ciclo de 5 s. Medido
@@ -369,6 +370,7 @@ go.AddComponent<GossipSDK.Heatmaps.HeatmapPanoramaAutoCapture>();
             // va aqui y no en la ventana del Instrumentation Manager.
             Ensure(typeof(A11yPassScheduler),                   autoTrackersHost);
             Ensure(typeof(MicPermissionComponent), autoTrackersHost);
+            Ensure(typeof(EyePermissionComponent), autoTrackersHost);
             Ensure(typeof(SceneInventoryComponent),             autoTrackersHost);
 
             // Camera wiring: refresh to current Camera.main on every call

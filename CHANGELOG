@@ -1,3 +1,53 @@
+## [2.0.77] - 2026-12
+
+### Added
+- **El permiso de seguimiento ocular viaja ahora como dato, y con tres estados.** Evento
+  nuevo `TrackingEyePermission`, con `EyeTrackingSupported` y `EyeTrackingGranted` como
+  `bool?` mas la hora de la lectura.
+
+  Que arregla: una sesion sin mirada solo tenia una lectura posible -- el casco mando
+  cabeza y no ojo -- y eso tapa dos causas que piden acciones opuestas: el casco no puede
+  seguir la mirada, o el usuario no dio el permiso. Medido: 14 sesiones caian en el mismo
+  cajon, y dos son de un Quest Pro que en otra sesion dejo 442 filas de ojo. Esas dos no
+  son un casco sin hardware.
+
+  Por que no servia lo que ya habia: `MetaSoportaSeguimientoOcular()` de
+  `VRPermissionsHandler` devuelve `bool` y colapsa en `false` CUATRO situaciones -- sin el
+  tipo `OVRPlugin` (proyecto sin el paquete de Meta), sin la propiedad
+  `eyeTrackingSupported` (paquete viejo), con excepcion al leerla, y el casco que de verdad
+  no lo soporta. Las tres primeras son -no lo se-, y un `false` inventado manda al cliente
+  a comprar hardware cuando lo que faltaba era un permiso.
+
+  El soporte se consulta ahora por dos vias: `OVRPlugin.eyeTrackingSupported` por reflexion
+  -- el mismo patron que el gestor de permisos, para que el SDK siga compilando en PICO o en
+  Vive -- y, si esa no contesta, un dispositivo de OpenXR con la caracteristica
+  `EyeTracking`. Si ese dispositivo existe, el hardware existe; su AUSENCIA no prueba lo
+  contrario, porque aparece DESPUES del dialogo del permiso, como ya documentaba
+  `OpenXREyeGazeProvider`. Devuelve `false` solo cuando Meta lo dijo Y no hay dispositivo, y
+  `null` cuando nadie ha podido contestar.
+
+  El permiso es la lectura cruda de `HasUserAuthorizedPermission` en Android y `null` fuera:
+  ahi ese permiso no existe y un `false` seria inventarse una denegacion.
+
+  Y un `false` del permiso puede ser PROVISIONAL: `VRPermissionsHandler` suelta `IsReady` a
+  los 10 s aunque el dialogo del sistema siga abierto, asi que emitir una sola vez guardaria
+  -denegado- en una primera sesion donde el usuario concede en el segundo 12 y la mirada
+  luego funciona. El componente sigue leyendo hasta que cambie y vuelve a emitir, sin plazo:
+  el permiso solo puede ir de `false` a `true` -- el gestor lo pide una vez en `Awake` y no
+  lo revoca -- asi que el bucle termina en la unica transicion que existe. Se emite por
+  CAMBIO, no por reloj.
+
+  Ficheros nuevos: `EyePermissionTracker` y `EyePermissionComponent`, cada uno con su
+  `.cs.meta`. El componente se anade solo desde `GossipManager`, y el tracker entra en el ciclo
+  de envio de 5 s y en la red de reenvio de 30 s. Lo segundo no es decorativo: el evento sale
+  en el arranque y el barrido de 5 s no existe hasta ~31 s despues, asi que sin esa red lo
+  capturado se queda en LiteDB hasta la sesion siguiente.
+
+  Requiere la ingesta con la coleccion `trackingeyepermissions`, ya desplegada.
+
+  No cambia nada mas: ni un umbral, ni un criterio, ni un campo que desaparezca. 2.0.76
+  seguia funcionando igual sin esto.
+
 ## [2.0.76] - 2026-12
 
 ### Added

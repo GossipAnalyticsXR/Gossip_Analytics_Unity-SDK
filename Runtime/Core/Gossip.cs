@@ -81,6 +81,7 @@ namespace GossipSDK.Core
         public AudioReactionTracker AudioReactionTracker { get; private set; }
         public HandControllerTracker HandControllerTracker { get; private set; }
         public MicPermissionTracker MicPermissionTracker { get; private set; }
+        public EyePermissionTracker EyePermissionTracker { get; private set; }
         public A11yTracker A11yTracker { get; private set; }
         public A11ySettingsTracker A11ySettingsTracker { get; private set; }
 
@@ -178,6 +179,7 @@ namespace GossipSDK.Core
             if (PeripheralTracker == null) PeripheralTracker = new PeripheralTracker();
             if (HandControllerTracker == null) HandControllerTracker = new HandControllerTracker();
             if (MicPermissionTracker == null) MicPermissionTracker = new MicPermissionTracker();
+            if (EyePermissionTracker == null) EyePermissionTracker = new EyePermissionTracker();
 
             EnsureTransport();
         }
@@ -349,7 +351,8 @@ namespace GossipSDK.Core
                 AudioVolumeTracker,
                 PeripheralTracker,
                 RealityModeTracker,
-                MicPermissionTracker
+                MicPermissionTracker,
+                EyePermissionTracker
                 };
 
                         foreach (var t in trackers)
