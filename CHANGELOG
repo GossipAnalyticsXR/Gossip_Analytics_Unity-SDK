@@ -1,3 +1,31 @@
+## [2.0.78] - 2026-12
+
+### Fixed
+- **El permiso del microfono deja de congelar un false provisional.** `MicPermissionComponent`
+  emitia UNA sola vez, en cuanto `VRPermissionsHandler.IsReady` se soltaba. Y ese `IsReady` se
+  suelta a los 10 s aunque el dialogo del sistema siga abierto, asi que una primera sesion en
+  la que el usuario concede el microfono en el segundo 12 quedaba guardada como DENEGADA, el
+  microfono funcionaba igual, y no habia forma de verlo en el dato.
+
+  No es una suposicion: es el mismo fallo que tenia el permiso de mirada antes de la 2.0.77, y se
+  midio en gafas el 06-12-2026. Quest Pro, permiso revocado por ADB, dialogo sin tocar 15 s --
+  primera lectura `granted=False` a las 16:47:07,964 y segunda `granted=True` a las 16:47:16,184.
+  **8,2 segundos entre la lectura provisional y la real**, y la fila de Mongo acabo con el sello
+  de la segunda.
+
+  Ahora, si el permiso sale denegado, el componente lo sigue leyendo y vuelve a emitir en cuanto
+  cambie. Sin plazo a proposito: el permiso solo puede ir de denegado a concedido -- el gestor lo
+  pide una vez en `Awake` y no lo revoca -- asi que el bucle termina en la unica transicion que
+  existe. Y por CAMBIO, no por reloj: en la prueba del ojo el bucle sondeo 8 segundos sin mandar
+  un solo sobre hasta que el valor cambio.
+
+  La ingesta no cambia. `tracking-mic-permission.processor` ya escribe `MicDenied` en cada sobre,
+  asi que el segundo sustituye al primero -- la misma rama que se vio funcionar en vivo con el
+  ojo, donde las dos emisiones salieron en dos sobres separados.
+
+  No cambia nada mas: ni `AudioTrackerStatus`, que lo pone el tracker de audio y no este
+  componente, ni el contrato del evento. 2.0.77 seguia funcionando igual sin esto.
+
 ## [2.0.77] - 2026-12
 
 ### Added
