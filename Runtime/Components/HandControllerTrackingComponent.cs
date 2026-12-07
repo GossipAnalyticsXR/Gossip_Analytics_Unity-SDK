@@ -15,6 +15,16 @@ public class HandControllerTrackingComponent : MonoBehaviour
     private Vector3 ultimaPosIzq, ultimaPosDer;
     private Quaternion ultimaRotIzq, ultimaRotDer;
     private bool hayUltimaIzq, hayUltimaDer;
+    // LOS TRES SILENCIOS. Ver HandControllerTracker.EntityData.
+    //
+    // Cuando no se emite, la fila no existe, y hasta hoy el servidor no
+    // podia saber por que: estimaba el denominador con duracion / 500 ms y
+    // llamaba tracking perdido a todo lo que faltaba.
+    //
+    // Acumulados desde que desperto el componente, no deltas.
+    private int sinDispositivoIzq, sinDispositivoDer;
+    private int sinSeguirIzq, sinSeguirDer;
+    private int suprimidasIzq, suprimidasDer;
 
     private void Start()
     {
@@ -29,18 +39,41 @@ public class HandControllerTrackingComponent : MonoBehaviour
 
         var provider = XRBootstrap.HandControllers;
         if (provider == null || !provider.IsSupported)
-            return;
-
-        if (provider.TryGetLeftPose(out var lPos, out var lRot) &&
-            !PoseRepetida(ref hayUltimaIzq, ref ultimaPosIzq, ref ultimaRotIzq, lPos, lRot))
         {
-            Send("left",  lPos, lRot);
+            // Ni mano ni mando enumerados todavia: es arranque, no es perder
+            // el seguimiento. Se cuenta aparte y NO entra en el denominador.
+            sinDispositivoIzq++;
+            sinDispositivoDer++;
+            return;
         }
 
-        if (provider.TryGetRightPose(out var rPos, out var rRot) &&
-            !PoseRepetida(ref hayUltimaDer, ref ultimaPosDer, ref ultimaRotDer, rPos, rRot))
+        // Las tres ramas estaban colapsadas en un && que cortocircuitaba: no
+        // habia pose y pose repetida caian en el mismo sitio, sin contarse.
+        // La condicion de emitir no cambia; solo se separa el porque del no.
+        if (!provider.TryGetLeftPose(out var lPos, out var lRot))
         {
-            Send("right", rPos, rRot);
+            sinSeguirIzq++;
+        }
+        else if (PoseRepetida(ref hayUltimaIzq, ref ultimaPosIzq, ref ultimaRotIzq, lPos, lRot))
+        {
+            suprimidasIzq++;
+        }
+        else
+        {
+            Send("left",  lPos, lRot, sinDispositivoIzq, sinSeguirIzq, suprimidasIzq);
+        }
+
+        if (!provider.TryGetRightPose(out var rPos, out var rRot))
+        {
+            sinSeguirDer++;
+        }
+        else if (PoseRepetida(ref hayUltimaDer, ref ultimaPosDer, ref ultimaRotDer, rPos, rRot))
+        {
+            suprimidasDer++;
+        }
+        else
+        {
+            Send("right", rPos, rRot, sinDispositivoDer, sinSeguirDer, suprimidasDer);
         }
     }
 
@@ -93,7 +126,8 @@ public class HandControllerTrackingComponent : MonoBehaviour
         return repetida;
     }
 
-    private void Send(string hand, Vector3 pos, Quaternion rot)
+    private void Send(string hand, Vector3 pos, Quaternion rot,
+                      int sinDispositivo, int sinSeguir, int suprimidas)
     {
         float elevation = 0f;
 
@@ -162,6 +196,12 @@ public class HandControllerTrackingComponent : MonoBehaviour
                 HeadPosY = hayCabeza ? headPos.y : (float?)null,
                 HeadPosZ = hayCabeza ? headPos.z : (float?)null,
 
+                // Los tres silencios acumulados de esta mano. Con ellos el
+                // servidor calcula esperadas = emitidas + suprimidas +
+                // sinSeguir, sin estimar nada.
+                TicksSinDispositivo = sinDispositivo,
+                TicksSinSeguir = sinSeguir,
+                TicksSuprimidas = suprimidas,
                 TimestampUtc = System.DateTime.UtcNow.ToString("o")
             });
     }

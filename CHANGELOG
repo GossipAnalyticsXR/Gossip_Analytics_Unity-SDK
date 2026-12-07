@@ -1,3 +1,26 @@
+## [2.0.79] - 2026-12
+
+### Added
+- **El SDK dice por que se calla: tres contadores en cada muestra de mano.**
+  `HandControllerTrackingComponent` solo emitia cuando tenia una pose nueva, asi que un
+  hueco en los datos podia significar tres cosas distintas y ninguna se podia distinguir
+  de las otras: no habia mando ni mano que seguir, habia dispositivo pero el sistema no
+  devolvio pose, o la pose era identica a la anterior y se suprimio. Ahora cada muestra
+  lleva `TicksSinDispositivo`, `TicksSinSeguir` y `TicksSuprimidas`, acumulados por mano
+  desde el arranque de la sesion, y el hueco se puede leer.
+- **La medicion que lo pide.** El 07-12-2026 en `gossip_beta`, sobre 111 pares de sesion
+  y mano: la tarjeta publicaba 76,55 por ciento de disponibilidad y el hueco se reparte en
+  8,63 de cabeza -antes de la primera muestra-, 8,66 de cola -despues de la ultima-, unos
+  7,7 de huecos internos y unos 1,4 de cadencia; reconstruido 73,45 frente a 73,67 medido.
+  Las peores sesiones las domina la cabeza, igual en las dos manos, que es exactamente el
+  caso que estos tres campos separan.
+- **`TicksSinDispositivo` queda fuera del denominador.** Una sesion de solo manos no tiene
+  mando que seguir, y contarlo como perdida de seguimiento penalizaria al usuario por su
+  propia forma de jugar. Lo que la tarjeta cuenta es `TicksSinSeguir`.
+- Sin cubrir: los ticks posteriores a la ultima muestra enviada, que necesitarian una
+  emision final al cerrar la sesion. Y los tres contadores solo sirven hacia delante: el
+  dato ya guardado no los tiene.
+
 ## [2.0.78] - 2026-12
 
 ### Fixed

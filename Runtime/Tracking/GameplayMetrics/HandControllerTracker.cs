@@ -68,6 +68,46 @@ namespace GossipSDK.Tracking.GameplayMetrics
             {
                 get; set;
             }
+            // LOS TRES SILENCIOS, CONTADOS POR SEPARADO.
+            //
+            // Cuando el SDK no emite una muestra, la fila no existe y hoy no
+            // hay forma de saber por que. Medido el 07-dic-2026 en gossip_beta
+            // sobre Hand tracking availability (76,55 %): de los 23,45 puntos
+            // que faltaban, 8,63 son tiempo antes de la primera muestra, 8,66
+            // despues de la ultima, ~7,7 huecos del medio y ~1,4 el redondeo
+            // del servidor a 500 ms. Suman exacto, y ninguno se puede
+            // atribuir a una causa.
+            //
+            // Con estos tres el servidor deja de estimar el denominador:
+            //     esperadas = emitidas + suprimidas + sinSeguir
+            // y TicksSinDispositivo queda FUERA, porque el arranque no es
+            // perder el seguimiento y ya tiene su propia tarjeta al lado.
+            //
+            // Son ACUMULADOS desde que desperto el componente, no deltas: un
+            // sobre guardado dos veces o una fila perdida no los corrompe. El
+            // backend saca lo de una sesion con max menos min, y el primer
+            // valor de la sesion es la cabeza.
+
+            // Ticks sin ningun dispositivo enumerado: arranque, o sin XR.
+            public int TicksSinDispositivo
+            {
+                get; set;
+            }
+
+            // Ticks con dispositivo pero sin pose valida: mando apagado o
+            // mano fuera de vista. Esto SI es perder el seguimiento.
+            public int TicksSinSeguir
+            {
+                get; set;
+            }
+
+            // Ticks con pose identica a la anterior, descartada a proposito
+            // para no contar un mando apoyado como si fuera un brazo. Aqui
+            // SI hubo seguimiento, asi que suma al numerador.
+            public int TicksSuprimidas
+            {
+                get; set;
+            }
 
             public string SceneName
             {
