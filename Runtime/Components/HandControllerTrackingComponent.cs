@@ -248,7 +248,28 @@ public class HandControllerTrackingComponent : MonoBehaviour
      * fila, y por eso las lecturas de ergonomia, que filtran PosX no nulo,
      * no la ven.
      */
-    private bool cierreEmitido;
+    /*
+     * SIN LATCH: CADA PAUSA CIERRA SU TRAMO.
+     *
+     * La 2.0.80 emitia el cierre UNA vez por proceso. Medido el 07-12-2026
+     * en la sesion d18b4ef5: las dos filas salieron a los 4 s de una sesion
+     * de 30 y los 26 s restantes quedaron otra vez sin cerrar.
+     *
+     * El disparador es la pausa, y eso tambien esta medido, en el logcat
+     * del casco: quitarse el casco pausa la actividad -wm_pause_activity
+     * con razon sleep- y salir de la app la pausa con userLeaving. El boton
+     * de Oculus NO: la superposicion la dibuja el compositor, la actividad
+     * no se pausa y la ventana no pierde el foco, asi que ahi no hay nada
+     * que oir y OnApplicationFocus no se engancha.
+     *
+     * Las filas son acumulativas, asi que cerrar varias veces no estorba.
+     * Lo que se evita es la fila REPETIDA: si ningun contador de esa mano
+     * se ha movido desde su ultimo cierre, no hay tramo nuevo que contar.
+     * Y el sello solo avanza si la fila se escribio, para que un fallo se
+     * reintente en la pausa siguiente.
+     */
+    private int cierreDispIzq = -1, cierreSegIzq = -1, cierreSupIzq = -1;
+    private int cierreDispDer = -1, cierreSegDer = -1, cierreSupDer = -1;
 
     private void OnApplicationPause(bool pausando)
     {
@@ -263,19 +284,52 @@ public class HandControllerTrackingComponent : MonoBehaviour
 
     private void EmitirCierre()
     {
-        if (cierreEmitido)
-            return;
-        cierreEmitido = true;
+        if (hayUltimaIzq && (sinDispositivoIzq != cierreDispIzq
+                             || sinSeguirIzq != cierreSegIzq
+                             || suprimidasIzq != cierreSupIzq))
+        {
+            if (SendCierre("left",  sinDispositivoIzq, sinSeguirIzq, suprimidasIzq))
+            {
+                cierreDispIzq = sinDispositivoIzq;
+                cierreSegIzq = sinSeguirIzq;
+                cierreSupIzq = suprimidasIzq;
+            }
+        }
 
-        if (hayUltimaIzq)
-            SendCierre("left",  sinDispositivoIzq, sinSeguirIzq, suprimidasIzq);
-        if (hayUltimaDer)
-            SendCierre("right", sinDispositivoDer, sinSeguirDer, suprimidasDer);
+        if (hayUltimaDer && (sinDispositivoDer != cierreDispDer
+                             || sinSeguirDer != cierreSegDer
+                             || suprimidasDer != cierreSupDer))
+        {
+            if (SendCierre("right", sinDispositivoDer, sinSeguirDer, suprimidasDer))
+            {
+                cierreDispDer = sinDispositivoDer;
+                cierreSegDer = sinSeguirDer;
+                cierreSupDer = suprimidasDer;
+            }
+        }
     }
 
-    private void SendCierre(string hand, int sinDispositivo, int sinSeguir, int suprimidas)
+    /*
+     * DEVUELVE SI SE ESCRIBIO, Y LO DEJA EN EL LOG.
+     *
+     * En la sesion 5a143a6b hubo una pausa de ocho minutos -medida en los
+     * contadores, que no avanzaron- y no quedo ninguna fila de cierre. Con
+     * el codigo de la 2.0.80 no habia forma de distinguir -no se ejecuto-
+     * de -se ejecuto y no se escribio-, porque no se registraba nada.
+     * Warning y no Log a proposito: GossipBuildPreprocessor apaga
+     * EnableDebug fuera de Development, y esta linea es la que explica una
+     * fila que no aparece.
+     */
+    private bool SendCierre(string hand, int sinDispositivo, int sinSeguir, int suprimidas)
     {
-        Gossip.Instance?.HandControllerTracker?.CapSession(
+        var tracker = Gossip.Instance?.HandControllerTracker;
+        if (tracker == null)
+        {
+            Debug.LogWarning("[Gossip] cierre " + hand + ": sin tracker, no se escribe");
+            return false;
+        }
+
+        bool escrito = tracker.CapSession(
             new HandControllerTracker.EntityData
             {
                 Hand = hand,
@@ -292,5 +346,11 @@ public class HandControllerTrackingComponent : MonoBehaviour
                 TicksSuprimidas = suprimidas,
                 TimestampUtc = System.DateTime.UtcNow.ToString("o")
             });
+
+        Debug.LogWarning("[Gossip] cierre " + hand + " escrito=" + escrito +
+                         " sinDispositivo=" + sinDispositivo +
+                         " sinSeguir=" + sinSeguir +
+                         " suprimidas=" + suprimidas);
+        return escrito;
     }
 }

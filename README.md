@@ -133,9 +133,7 @@ Dev reports.
 ## Support
 
 - Dashboard & API keys: [app.gossipanalytics.com](https://app.gossipanalytics.com)
-- Integration guide: [gossipanalytics.com/guide](https://gossipanalytics.com/guide)
-- Unity XR analytics overview: [gossipanalytics.com/unity-xr-analytics](https://gossipanalytics.com/unity-xr-analytics)
-- Plans & pricing: [gossipanalytics.com/plans](https://gossipanalytics.com/plans)
+- Docs: see the SDK’s GitHub repository
 - Issues / contact: support@gossipanalytics.com
 
 ---

@@ -1,3 +1,27 @@
+## [2.0.81] - 2026-12
+
+### Fixed
+- **Cada pausa cierra su tramo; antes se cerraba una sola vez por proceso.** Medido el
+  07-12-2026 en la sesion d18b4ef5: las dos filas de cierre salieron a los 4 s de una
+  sesion de 30 y los 26 s restantes quedaron otra vez sin cerrar, porque el latch de la
+  2.0.80 se gastaba en la primera pausa. Ahora no hay latch; lo que se evita es la fila
+  repetida, comparando los contadores de cada mano con su ultimo cierre, y el sello solo
+  avanza si la fila se escribio, para que un fallo se reintente en la pausa siguiente.
+- **El cierre deja rastro en el log.** En la sesion 5a143a6b hubo una pausa de ocho
+  minutos -medida en los contadores, que no avanzaron en ese hueco- y no quedo ninguna
+  fila de cierre; con el codigo de la 2.0.80 no habia forma de distinguir que no se
+  ejecuto de que se ejecuto y no se escribio. Ahora `SendCierre` devuelve si la fila se
+  escribio y lo registra con la mano y los tres contadores.
+
+### Changed
+- **El disparador se queda en la pausa, y eso ya no es una suposicion.** Medido en el
+  logcat del casco el 07-12-2026, con la app de pruebas y su actividad de Unity:
+  quitarse el casco pausa la actividad -`wm_pause_activity` con razon `sleep`- y salir
+  de la app la pausa con `userLeaving`; el boton de Oculus no hace ninguna de las dos,
+  porque la superposicion la dibuja el compositor, la actividad sigue reanudada y la
+  ventana no pierde el foco. Por eso NO se engancha `OnApplicationFocus`: en ese caso no
+  hay cambio de foco que oir, y en los otros dos la pausa ya basta.
+
 ## [2.0.80] - 2026-12
 
 ### Added
