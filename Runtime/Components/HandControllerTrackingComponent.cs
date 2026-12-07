@@ -47,10 +47,24 @@ public class HandControllerTrackingComponent : MonoBehaviour
             return;
         }
 
+        // PRESENCIA POR MANO. IsSupported es un OR de las dos, asi que con
+        // un solo mando encendido daba true y los ticks de la mano ausente
+        // caian en sinSeguir, el contador que la tarjeta cuenta como
+        // perdida. Medido el 07-12-2026 en gossip_beta, sesion 65528380:
+        // las dos manos llegan a su primera fila con sinSeguir ya en 10 y
+        // sinDispositivo en 0, cinco segundos de arranque contados como
+        // perder el seguimiento. Un proveedor que no implemente la interfaz
+        // deja presencia a null y conserva el comportamiento anterior.
+        var presencia = provider as IHandControllerPresence;
+
         // Las tres ramas estaban colapsadas en un && que cortocircuitaba: no
         // habia pose y pose repetida caian en el mismo sitio, sin contarse.
         // La condicion de emitir no cambia; solo se separa el porque del no.
-        if (!provider.TryGetLeftPose(out var lPos, out var lRot))
+        if (presencia != null && !presencia.IsLeftPresent)
+        {
+            sinDispositivoIzq++;
+        }
+        else if (!provider.TryGetLeftPose(out var lPos, out var lRot))
         {
             sinSeguirIzq++;
         }
@@ -63,7 +77,11 @@ public class HandControllerTrackingComponent : MonoBehaviour
             Send("left",  lPos, lRot, sinDispositivoIzq, sinSeguirIzq, suprimidasIzq);
         }
 
-        if (!provider.TryGetRightPose(out var rPos, out var rRot))
+        if (presencia != null && !presencia.IsRightPresent)
+        {
+            sinDispositivoDer++;
+        }
+        else if (!provider.TryGetRightPose(out var rPos, out var rRot))
         {
             sinSeguirDer++;
         }
@@ -199,6 +217,76 @@ public class HandControllerTrackingComponent : MonoBehaviour
                 // Los tres silencios acumulados de esta mano. Con ellos el
                 // servidor calcula esperadas = emitidas + suprimidas +
                 // sinSeguir, sin estimar nada.
+                TicksSinDispositivo = sinDispositivo,
+                TicksSinSeguir = sinSeguir,
+                TicksSuprimidas = suprimidas,
+                TimestampUtc = System.DateTime.UtcNow.ToString("o")
+            });
+    }
+
+    /*
+     * LA FILA DE CIERRE.
+     *
+     * Cuando una mano deja de emitir, sus contadores siguen subiendo y no
+     * llegan a ningun sitio, porque la fila no existe. Medido el
+     * 07-12-2026 en la sesion 65528380: la mano izquierda dejo de emitir
+     * 33,1 s -66 ticks- antes que la derecha, el 30 por ciento de su
+     * sesion, y esos 66 ticks no estan en ningun contador guardado.
+     *
+     * CapSession escribe en la base local del dispositivo, sincrono, y
+     * estampa la fila con su propia sesion, asi que esta sobrevive a que
+     * maten el proceso y sube luego. OnApplicationPause SI corre antes del
+     * kill en Android y Quest, al contrario que OnApplicationQuit: de
+     * 8.482 sesiones medidas el 6-sep-2026 solo 6 tienen end, el 0,07 por
+     * ciento.
+     *
+     * Solo para una mano que YA emitio. Una mano sin ninguna muestra no se
+     * inventa: la agregacion promedia sobre las manos vistas y una fila
+     * suelta la hundiria a cero.
+     *
+     * Sin pose: PosX, Pitch y HandElevation van null. Asi se reconoce esta
+     * fila, y por eso las lecturas de ergonomia, que filtran PosX no nulo,
+     * no la ven.
+     */
+    private bool cierreEmitido;
+
+    private void OnApplicationPause(bool pausando)
+    {
+        if (pausando)
+            EmitirCierre();
+    }
+
+    private void OnApplicationQuit()
+    {
+        EmitirCierre();
+    }
+
+    private void EmitirCierre()
+    {
+        if (cierreEmitido)
+            return;
+        cierreEmitido = true;
+
+        if (hayUltimaIzq)
+            SendCierre("left",  sinDispositivoIzq, sinSeguirIzq, suprimidasIzq);
+        if (hayUltimaDer)
+            SendCierre("right", sinDispositivoDer, sinSeguirDer, suprimidasDer);
+    }
+
+    private void SendCierre(string hand, int sinDispositivo, int sinSeguir, int suprimidas)
+    {
+        Gossip.Instance?.HandControllerTracker?.CapSession(
+            new HandControllerTracker.EntityData
+            {
+                Hand = hand,
+                Pitch = null,
+                HandElevation = null,
+                PosX = null,
+                PosY = null,
+                PosZ = null,
+                HeadPosX = null,
+                HeadPosY = null,
+                HeadPosZ = null,
                 TicksSinDispositivo = sinDispositivo,
                 TicksSinSeguir = sinSeguir,
                 TicksSuprimidas = suprimidas,

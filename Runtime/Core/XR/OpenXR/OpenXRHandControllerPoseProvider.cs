@@ -4,7 +4,7 @@ using GossipSDK.Core.XR;
 
 namespace GossipSDK.XR
 {
-    public sealed class OpenXRHandControllerPoseProvider : IHandControllerPoseProvider
+    public sealed class OpenXRHandControllerPoseProvider : IHandControllerPoseProvider, IHandControllerPresence
     {
         private InputDevice left;
         private InputDevice right;
@@ -15,6 +15,33 @@ namespace GossipSDK.XR
             {
                 EnsureDevices();
                 return left.isValid || right.isValid;
+            }
+        }
+
+        /*
+         * PRESENCIA: el dispositivo esta ENUMERADO. Distinto de trackeado.
+         *
+         * Es el mismo isValid que TryGetPose ya consulta y descarta una
+         * linea despues, asi que no hay lectura nueva: solo deja de
+         * perderse el porque. EnsureDevices vuelve a pedir el dispositivo
+         * en cada lectura, asi que un mando que se enciende a mitad de
+         * sesion entra sin reiniciar nada.
+         */
+        public bool IsLeftPresent
+        {
+            get
+            {
+                EnsureDevices();
+                return left.isValid;
+            }
+        }
+
+        public bool IsRightPresent
+        {
+            get
+            {
+                EnsureDevices();
+                return right.isValid;
             }
         }
 

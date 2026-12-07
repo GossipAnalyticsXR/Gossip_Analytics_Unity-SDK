@@ -1,3 +1,41 @@
+## [2.0.80] - 2026-12
+
+### Added
+- **La fila de cierre: la cola de cada mano deja de ser invisible.** Cuando una mano
+  dejaba de emitir, sus contadores seguian subiendo y no llegaban a ninguna fila.
+  Medido el 07-12-2026 en `gossip_beta`, sesion 65528380: la izquierda dejo de emitir
+  33,1 s -66 ticks- antes que la derecha, el 30 por ciento de su sesion, y esos 66
+  ticks no estaban en ningun contador guardado; su 92,72 por ciento de disponibilidad
+  era un techo, y con la cola dentro seria 67,6. Ahora el componente emite una fila al
+  pausar o al salir, una sola vez y solo para una mano que YA habia emitido: una mano
+  sin muestras no se inventa, porque la agregacion promedia sobre las manos vistas.
+  Va sin pose -`PosX`, `Pitch` y `HandElevation` a null-, que es como se reconoce, y
+  por eso las lecturas de ergonomia, que filtran `PosX` no nulo, no la ven.
+- **`IHandControllerPresence`: presencia por mano.** Interfaz nueva y aparte, no un
+  miembro de `IHandControllerPoseProvider`: esa es publica y un integrador puede
+  haberla implementado, asi que anadirle un miembro le romperia la compilacion. El
+  proveedor OpenXR la implementa con el `device.isValid` que ya consultaba y tiraba una
+  linea despues. Un proveedor que no la implemente conserva el comportamiento de la
+  2.0.79.
+
+### Fixed
+- **El arranque se contaba como perder el seguimiento.** `TicksSinDispositivo` solo
+  subia cuando `IsSupported` era false, y ese `IsSupported` es un OR -`left.isValid ||
+  right.isValid`-, asi que con un mando encendido y el otro no, los ticks de la mano
+  ausente caian en `TicksSinSeguir`, el unico contador que la tarjeta cuenta como
+  perdida. Medido el 07-12-2026 en la sesion 65528380: las dos manos llegan a su
+  PRIMERA fila con `TicksSinSeguir` ya en 10 y `TicksSinDispositivo` en 0, cinco
+  segundos de arranque en el contador equivocado.
+- **La entrada de la 2.0.79 decia mal una cosa.** Daba a entender que un contador no
+  nulo marcaba una sesion medible. No lo era: sin fila de cierre, la cola de cada mano
+  quedaba fuera de todo contador guardado. Lo que marca una sesion medible es la fila
+  de cierre, la unica con `PosX` nulo.
+
+### Changed
+- `Pitch` y `HandElevation` del `EntityData` pasan a nulables. La fila de cierre no
+  tiene pose, y un 0 ahi seria un brazo horizontal inventado. Las filas normales
+  siguen llevando su numero.
+
 ## [2.0.79] - 2026-12
 
 ### Added

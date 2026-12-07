@@ -23,11 +23,20 @@ namespace GossipSDK.Tracking.GameplayMetrics
             {
                 get; set;
             }
-            public float Pitch
+            /*
+             * NULABLES DESDE LA 2.0.80, POR LA FILA DE CIERRE.
+             *
+             * Esa fila se emite al pausar o salir, cuando puede no haber
+             * pose: un 0 en Pitch o en HandElevation seria un brazo
+             * horizontal inventado. Las filas normales siguen llevando su
+             * numero; solo la de cierre va con null, y se reconoce porque
+             * PosX tambien es null.
+             */
+            public float? Pitch
             {
                 get; set;
             }
-            public float HandElevation
+            public float? HandElevation
             {
                 get; set;
             }
