@@ -146,6 +146,40 @@ callback?.Invoke(false);
                 if (png == null || png.Length == 0 || !ValidateSession(gossip)) { callback?.Invoke(false); return; }
 
                 var cam = Camera.main;
+                /*
+                 * SIN CAMARA NO HAY FOTO, Y HASTA HOY TAMPOCO HABIA AVISO.
+                 *
+                 * La linea de abajo desreferencia `cam.transform` sin comprobar nada.
+                 * Si no hay camara etiquetada MainCamera -una escena a medio cargar, un
+                 * rig cuya camara no lleva el tag- salta NullReferenceException y se la
+                 * come el catch del final del metodo, que responde callback(false) sin
+                 * decir por que. La foto se pierde y en el dashboard esa interaccion se
+                 * ve igual que una donde no se toco nada.
+                 *
+                 * Es el mismo fallo que A11yGeometryPassTracker ya documenta en su
+                 * :186: una escena sin Camera.main dejaba sus pasadas sin emitir y nada
+                 * lo decia.
+                 *
+                 * Y la incoherencia estaba dentro del mismo camino: CaptureUtils.
+                 * CapturePngAsync SI lo comprueba en su :23 y devuelve null. El que
+                 * saca la foto comprobaba; el que lee la pose, no.
+                 *
+                 * Medido el 08-12-2026 al oid 6da5e4e4: 174/174 ficheros .cs leidos, 0
+                 * fallos, 31 apariciones de Camera.main en 14 ficheros, y esta era la
+                 * UNICA sin guarda. Las otras once son comentarios o ya comprueban,
+                 * como el `else if (Camera.main != null)` de
+                 * HeatmapPanoramaAutoCapture:54.
+                 *
+                 * El aviso va sin gatear por EnableDebug, igual que el de
+                 * ValidateSession en el :332 de este mismo fichero: una foto que se
+                 * pierde por configuracion tiene que verse en el log siempre.
+                 */
+                if (cam == null)
+                {
+                    Debug.LogError("[EndpointConnection] No Camera.main: the interaction photo was not uploaded. Tag the rig camera as MainCamera.");
+                    callback?.Invoke(false);
+                    return;
+                }
                 var camPos = cam.transform.position;
                 var camRot = cam.transform.rotation.eulerAngles;
                 var camFov = cam.fieldOfView;

@@ -150,6 +150,7 @@ private bool panoramaCreated;
             return new List<object>
             {
                 Gossip.PlatformTracker, Gossip.BatteryTracker, Gossip.MemoryTracker,
+                Gossip.LocomotionTracker,
                 Gossip.NetworkUsageTracker, Gossip.InteractionTracker, Gossip.HeatmapTracker,
                 Gossip.MistakeTracker, Gossip.DistanceTracker, Gossip.AvatarTracker,
                 Gossip.DifficultyTracker, Gossip.PauseTracker, Gossip.MultiplayerTracker,
@@ -322,6 +323,7 @@ go.AddComponent<GossipSDK.Heatmaps.HeatmapPanoramaAutoCapture>();
             Ensure(typeof(RotationAndVelocityTrackerComponent), camGO);
             Ensure(typeof(UserBalanceTrackerComponent),         camGO);
             Ensure(typeof(PlayerMovementHeatmapComponent),      camGO);
+            Ensure(typeof(LocomotionTrackerComponent),          camGO);
 
             // GROUP B: all others -- attach to persistent autoTrackersHost
             Ensure(typeof(UserPostureComponent),                autoTrackersHost);

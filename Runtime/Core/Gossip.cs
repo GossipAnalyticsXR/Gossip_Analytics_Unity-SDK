@@ -58,6 +58,7 @@ namespace GossipSDK.Core
         public PlatformTracker PlatformTracker { get; private set; }
         public BatteryTracker BatteryTracker { get; private set; }
         public MemoryTracker MemoryTracker { get; private set; }
+        public LocomotionTracker LocomotionTracker { get; private set; }
         public InteractionTracker InteractionTracker { get; private set; }
         public DistanceTracker DistanceTracker { get; private set; }
         public MistakeTracker MistakeTracker { get; private set; }
@@ -132,6 +133,7 @@ namespace GossipSDK.Core
             if (PlatformTracker == null) PlatformTracker = new PlatformTracker();
             if (BatteryTracker == null) BatteryTracker = new BatteryTracker();
             if (MemoryTracker == null) MemoryTracker = new MemoryTracker();
+            if (LocomotionTracker == null) LocomotionTracker = new LocomotionTracker();
             if (InteractionTracker == null) InteractionTracker = new InteractionTracker();
             if (HeatmapTracker == null) HeatmapTracker = new HeatmapTracker();
             if (DistanceTracker == null) DistanceTracker = new DistanceTracker();
@@ -320,6 +322,7 @@ namespace GossipSDK.Core
                     PlatformTracker,
                     BatteryTracker,
                     MemoryTracker,
+                    LocomotionTracker,
                     RotationTracker,
                     PerformanceTracker,
                     SessionTracker,

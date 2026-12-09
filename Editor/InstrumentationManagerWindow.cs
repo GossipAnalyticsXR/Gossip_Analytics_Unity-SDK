@@ -118,6 +118,7 @@ namespace GossipSDK.Editor
             // SPATIAL
             new TrackerInfo { componentTypeName = "PositionTrackerComponent", displayName = "Position", description = "Tracks player position (X,Y,Z) over time. Feeds heatmaps.", category = "Spatial", target = TrackerTarget.Player, requiresConfiguration = false },
             new TrackerInfo { componentTypeName = "RotationAndVelocityTrackerComponent", displayName = "Rotation & Velocity", description = "Tracks player rotation, speed, and angular velocity.", category = "Spatial", target = TrackerTarget.Player, requiresConfiguration = false },
+            new TrackerInfo { componentTypeName = "LocomotionTrackerComponent", displayName = "Artificial Locomotion", description = "Measures app-driven rig movement -meters, speed, degrees- apart from the player own motion. Speeds are compared against Meta comfort thresholds.", category = "Spatial", target = TrackerTarget.Camera, requiresConfiguration = false },
             new TrackerInfo {
                 componentTypeName = "UserPostureComponent",
                 displayName = "Posture",

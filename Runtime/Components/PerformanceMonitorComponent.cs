@@ -47,6 +47,40 @@ namespace GossipSDK.Components
             fpsTimer = 0f;
         }
 
+        /*
+         * LA VENTANA DE LA REANUDACION NO ES UNA VENTANA.
+         *
+         * fpsTimer solo suma cuando corre Update, pero la puerta de abajo
+         * compara realtimeSinceStartup, que sigue avanzando con la app
+         * pausada. Al volver, la condicion ya esta cumplida y la muestra
+         * sale en el primer frame: un frame partido por un delta enorme.
+         *
+         * Medido el 07-12-2026 en gossip_beta, sesion c88711a7: entre las
+         * 23:00:26,95 y las 23:00:41,10 pasan 14,15 s sin muestra -la app
+         * pausada- y la siguiente dice 4,33 fps contra un objetivo de 72,
+         * y la de despues 13,84. El eje de la tarjeta baja de 97,5 a 85,4
+         * por ciento en esa sesion solo por esas dos muestras.
+         *
+         * Y no es solo la tarjeta: judder.analyzer marca una muestra
+         * cuando cae entre el suelo de freeze y el 90 por ciento del
+         * objetivo, y con dos seguidas escribe un issue. Los 13,84
+         * cumplen las tres condiciones. Una reanudacion un poco mas lenta
+         * escribe un Judder que es una pausa.
+         *
+         * No se toca la primera muestra de la sesion: los primeros 5 s de
+         * una app VR incluyen carga, asi que un valor bajo ahi puede ser
+         * real y no hay nada medido que diga lo contrario.
+         */
+        private void OnApplicationPause(bool pausando)
+        {
+            if (pausando)
+                return;
+
+            lastTime = Time.realtimeSinceStartup;
+            frames = 0;
+            fpsTimer = 0f;
+        }
+
         private void Update()
         {
             frames++;

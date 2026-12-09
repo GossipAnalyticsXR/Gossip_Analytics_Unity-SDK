@@ -1,3 +1,79 @@
+## [2.0.82] - 2026-12
+
+### Added
+- **La locomocion que pone la app, separada de la que pone la persona.** Evento nuevo
+  `TrackingLocomotion`, una fila cada 5 s con lo que mueve el RIG: metros y grados
+  continuos, velocidad maxima, segundos por encima de 1,4 y de 2,8 m/s -las dos
+  velocidades que cita la guia de locomocion de Meta-, segundos girando, los grados que
+  gira la cabeza DENTRO del rig como control, y los teleports y snap turns contados
+  aparte, porque esa misma guia los lista como MITIGACION de vection y sumarlos
+  castigaria la tecnica recomendada. La muestra lleva los dos umbrales con los que se
+  midio, como ya hace `TargetHz`.
+  Lo que ya se mandaba no servia para esto: `PlayerPos` es `Camera.main` en el mundo
+  -esta cableada a la camara en `DistanceTrackerComponent`-, asi que mezcla al jugador
+  andando con la app moviendole, y la serie de cabeza de postura va a 2 Hz y en otra
+  coleccion: restar dos series a 2 Hz desde colecciones distintas inventa decenas de
+  grados de conflicto cuando la cabeza gira a mas de 100 grados/s. La resta se hace
+  ahora dentro del SDK y en el mismo frame.
+  Dos decisiones de medida, con su motivo: la traslacion se mide EN LA CABEZA y no en el
+  origen del rig, porque `XROrigin.RotateAround` pivota sobre la camara y un giro mueve
+  `rig.position` sin que el jugador se desplace -medir ahi contaria metros que nadie
+  recorrio-; y el salto se clasifica por RITMO -500 grados/s o 15 m/s- y no por grados
+  en un frame, que depende del framerate: un giro continuo de 60 grados/s durante un
+  tiron de 400 ms son 24 grados en un frame y leeria como snap.
+  Medido el 09-12-2026 con la sonda que precedio al componente: 19,82 s de giro
+  artificial en toda la corrida, y 0,00 s en las dos ventanas donde la cabeza giro 1.408
+  grados con el rig quieto. Y 39 saltos de 45,75 grados de media -los snap turns de
+  XRI- separados de lo continuo.
+
+### Fixed
+- **La muestra de FPS que sale al reanudar ya no describe una ventana que no existio.**
+  El contador de frames solo suma mientras corre Update, pero la puerta que decide
+  cuando emitir compara el reloj de la app, que sigue avanzando con la app pausada: al
+  volver, la condicion ya esta cumplida y la muestra sale en el primer frame, un frame
+  partido por un delta enorme. Medido el 07-12-2026 en gossip_beta, sesion c88711a7:
+  entre las 23:00:26,95 y las 23:00:41,10 pasan 14,15 segundos sin muestra -la app
+  pausada- y la siguiente dice 4,33 fps contra un objetivo de 72, y la de despues
+  13,84. El eje de FPS de esa sesion vale 85,4 por ciento con esas dos muestras y 97,5
+  sin ellas: 12 puntos de artefacto. Ahora, al reanudar, se reinician el instante de
+  referencia, el contador de frames y el acumulador de tiempo, asi que la primera
+  muestra despues de una pausa vuelve a medir 5 segundos de render.
+- **Y con ello dejan de escribirse issues falsos.** judder.analyzer marca una muestra
+  cuando cae entre el suelo de freeze y el 90 por ciento del objetivo y escribe un
+  issue con dos seguidas; allocation-churn.analyzer usa la misma comparacion. Los 13,84
+  fps medidos cumplen las tres condiciones, asi que una reanudacion un poco mas lenta
+  habria escrito un Judder que en realidad era una pausa.
+- No se toca la primera muestra de la sesion: los primeros 5 segundos de una app VR
+  incluyen carga, asi que un valor bajo ahi puede ser real y no hay nada medido que
+  diga lo contrario.
+- **Una interaccion sin Camera.main perdia su foto sin decir nada.** La pose de la
+  camara se leia con `cam.transform` sin comprobar que `cam` existiera, y la
+  excepcion se la comia el catch del propio metodo, que responde con un fallo mudo:
+  en el dashboard esa interaccion se veia igual que una donde no se toco nada.
+  Medido el 08-12-2026: 174 de 174 ficheros .cs leidos, 0 fallos, 31 apariciones de
+  Camera.main en 14 ficheros, y esa era la UNICA sin guarda. CaptureUtils, que saca
+  la foto en ese mismo camino, si la comprobaba. Ahora se avisa por consola con el
+  motivo y la foto se descarta de forma explicita.
+
+### Removed
+- **`InteractionImageSpec.cs` y sus tres clases: nadie las usaba y ya no describian
+  lo que se envia.** Era el contrato en C# del sobre de la foto de interaccion,
+  pensado para `JsonUtility` -de ahi el `[Serializable]` y los `Vector3` /
+  `Quaternion`-. Un solo commit en su vida, el 29-12-2025, y nunca se volvio a tocar.
+  Lo sustituyo el sobre que `EndpointConnection.UploadInteractionImage` escribe a
+  mano campo a campo en su :164-182, que ademas manda `EventType`, `PlayerID`,
+  `SessionID`, `SceneGuid` y `SceneVersion` -cinco campos que esa clase no tenia- y
+  descompone la rotacion en euler, no como `Quaternion`. Asi que no era solo codigo
+  sin usar: era un mapa que decia otra cosa que el territorio.
+  Medido el 08-12-2026: 216 de 216 ficheros del repo privado y 193 de 193 del espejo
+  publico leidos, 0 fallos, y los tres nombres solo salian en su propio fichero; y
+  590 de 590 ficheros YAML de Unity -escenas, prefabs, assets, metas, asmdefs- sin
+  una sola referencia a su GUID.
+  Las tres clases eran `public` y **sin namespace**, asi que viajaban al espacio
+  global de cualquier proyecto que instalara el paquete. `CameraPose` e
+  `InteractionInfo` son nombres genericos: borrarlas quita de encima una colision
+  posible en codigo de cliente por tipos que no servian para nada.
+
 ## [2.0.81] - 2026-12
 
 ### Fixed
