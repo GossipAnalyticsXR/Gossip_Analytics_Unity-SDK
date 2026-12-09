@@ -140,3 +140,12 @@ Dev reports.
 
 *Privacy note: audio-reaction detection processes brief microphone samples *on-device* for emotion
 signals; no audio recordings are stored or transmitted.*
+## Learn more
+
+- [Unity VR analytics: install and integration guide](https://gossipanalytics.com/unity-xr-analytics)
+- [Meta Quest analytics for Horizon OS apps](https://gossipanalytics.com/meta-quest-analytics)
+- [VR heatmap analytics: spatial and gaze heatmaps](https://gossipanalytics.com/xr-heatmaps)
+- [VR analytics tools compared: what to measure in VR](https://gossipanalytics.com/vr-analytics)
+
+---
+
