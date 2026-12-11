@@ -8,6 +8,11 @@ namespace GossipSDK.Heatmaps
 public class HeatmapPanoramaAutoCapture : MonoBehaviour
 {
 [SerializeField] private float captureDelay = 0.5f;
+// Covers frame quantisation only, not the dwell's own capture window: the dwell publishes
+// its zone synchronously in FinishCapture, in the same frame the six faces are rendered.
+// Measured 11-dec-2026: the auto-to-dwell gap tops out at 1.590 s against 1.500 s derived,
+// so 90 ms is the floor; 0.25 s leaves 18 frames of headroom at 72 Hz.
+[SerializeField] private float graceMarginSeconds = 0.25f;
 [SerializeField] private int faceSize = 2048;
 [SerializeField] private int equirectW = 4096;
 [SerializeField] private int equirectH = 2048;
@@ -43,9 +48,43 @@ if (gossip.Settings.EnableDebug) Debug.Log("[HeatmapPanorama] skip: already capt
 yield break;
 }
 s_captured = true;
+// Grace period for the spawn shot. Measured 11-dec-2026 over 58 beta sessions.
+//
+// This capture does NOT run at scene load + captureDelay. GossipManager creates this
+// component only after WaitUntil(Gossip.IsSessionReady) (GossipManager 215-216), so the
+// real offset from session start measured 3.9 s to 12.0 s, p50 5.7 s. The dwell capturer is
+// born in the same frame and fires its first capture dwellSeconds later, so a dwell capture
+// landed within 1.5 m of this one in 56 of 58 sessions, and the dashboard then discarded
+// THIS one at serve time because it ranks dwell above auto for the same site.
+//
+// So when the app ships no GossipPanoramaCapturePoint and the dwell capturer is present,
+// let the dwell have its turn and stand down if it covered this spot. The wait is DERIVED
+// from the dwell's own constants and runs on the same scaled clock (Time.deltaTime there,
+// WaitForSeconds here), so an app with timeScale other than 1 scales both the same way.
+//
+// s_captured is already true above, so standing down leaves no second attempt armed, and a
+// session that ends inside the grace window gets no panorama at all. No measured session
+// did, but the shortest one ended 5 ms past the deadline.
+var marker = FindObjectOfType<GossipPanoramaCapturePoint>();
+if ((UnityEngine.Object)marker == null)
+{
+var dwell = FindObjectOfType<HeatmapDwellPanoramaCapture>();
+if ((UnityEngine.Object)dwell != null)
+{
+float grace = dwell.DwellSeconds - captureDelay + graceMarginSeconds;
+if (grace > 0f) yield return new WaitForSeconds(grace);
+
+var head = Camera.main;
+if ((UnityEngine.Object)head != null &&
+dwell.HasCapturedZoneNear(head.transform.position, dwell.NewZoneRadius))
+{
+Debug.Log("[HeatmapPanorama] stand down: dwell already captured this spot");
+yield break;
+}
+}
+}
 
 Vector3 capturePos;
-var marker = FindObjectOfType<GossipPanoramaCapturePoint>();
 if ((UnityEngine.Object)marker != null)
 {
 capturePos = marker.transform.position;

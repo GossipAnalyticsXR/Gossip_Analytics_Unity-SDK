@@ -1,3 +1,39 @@
+## [2.0.83] - 2026-12
+
+### Changed
+- **La panoramica de aparicion le cede el turno al dwell.** Cuando la escena no trae un
+  `GossipPanoramaCapturePoint` y el componente de dwell esta presente,
+  `HeatmapPanoramaAutoCapture` ya no dispara a `captureDelay`: espera un plazo DERIVADO de
+  las constantes del dwell -`dwellSeconds - captureDelay + graceMarginSeconds`, 1,75 s con
+  los valores de fabrica- y se retira si el dwell ya fotografio ese sitio, dejando una linea
+  en el log. Si no hay dwell, o fotografio otro sitio, dispara igual que antes.
+  Medido el 11-dic-2026 sobre `gossip_beta`, app de prueba, 58 sesiones con `auto` y 58 de 58
+  con documento de sesion: en 56 de 58 habia una captura `dwell` a menos de 1,5 m de la del
+  `auto`, y el dashboard ya descartaba la del `auto` al servir, porque `unaPorSitio` ordena
+  dwell por encima de auto para el mismo sitio -clave de sitio: escena, version y posicion a
+  rejilla de 0,5 m-. O sea que esa foto se renderizaba, se subia, se guardaba y se tiraba.
+  Lo que se ahorra por sesion cuando se retira: seis `cam.Render()` a 2048, seis `ReadPixels`,
+  seis `GetPixels32` de 16 MB, un equirectangular de 4096 y una subida JPG, todo en un unico
+  fotograma.
+  El plazo es derivado y no literal porque los dos captadores nacen en el MISMO instante
+  -`GossipManager` 215-216, los dos tras `WaitUntil(Gossip.IsSessionReady)`-, asi que la
+  distancia entre ambos es exactamente `dwellSeconds - captureDelay`. Medido: 53 pares, p50
+  1,520 s, 50 de 53 dentro de una banda de 77 ms, tope 1,590 s. Y los dos relojes son el
+  mismo tiempo escalado -`Time.deltaTime` en el dwell, `WaitForSeconds` en el auto-, asi que
+  una app con `timeScale` distinto de 1 escala los dos igual.
+  El margen de 0,25 s solo cubre cuantizacion de fotograma, no la ventana de captura del
+  dwell: el dwell publica su zona de forma sincrona en `FinishCapture`, en el mismo fotograma
+  en que renderiza las seis caras. Con el tope medido de 1,590 s sobre 1,500 s derivados, el
+  suelo es 90 ms; 0,25 s deja 18 fotogramas de holgura a 72 Hz.
+  Lo que concede, dicho entero: una sesion que acabe dentro del plazo se queda sin ninguna
+  panoramica -ninguna de las 58 medidas lo hizo, pero la mas corta acabo 5 ms despues del
+  vencimiento-; y tras un reinicio de ancla disparan los dos, mas juntos que hoy -un par
+  medido de 2,610 s pasaria a 0,86 s-.
+  Nuevo en `HeatmapDwellPanoramaCapture`, todo de solo lectura y sin cambio de comportamiento:
+  `DwellSeconds`, `NewZoneRadius` y `HasCapturedZoneNear(Vector3, float)`. `capturedZones`
+  sigue privado y con dueno unico -7 apariciones, todas en ese fichero, sobre 190 de 190
+  ficheros leidos del arbol-.
+
 ## [2.0.82] - 2026-12
 
 ### Added

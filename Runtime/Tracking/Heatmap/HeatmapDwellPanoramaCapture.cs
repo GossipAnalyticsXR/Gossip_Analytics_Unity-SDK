@@ -65,6 +65,21 @@ namespace GossipSDK.Heatmaps
         // app; borrar contenido medido no se arregla en ningun sitio.
 
         private readonly List<Vector3> capturedZones = new List<Vector3>();
+        // Read-only view for HeatmapPanoramaAutoCapture. It needs this component's dwell
+        // timing and zone radius to derive its own grace period, and it needs to know
+        // whether a dwell capture already covered the spot it is about to shoot. Nothing
+        // mutable is exposed: capturedZones stays private and owned here.
+        public float DwellSeconds { get { return dwellSeconds; } }
+        public float NewZoneRadius { get { return newZoneRadius; } }
+
+        public bool HasCapturedZoneNear(Vector3 point, float radius)
+        {
+            for (int i = 0; i < capturedZones.Count; i++)
+            {
+                if (Vector3.Distance(point, capturedZones[i]) < radius) return true;
+            }
+            return false;
+        }
 
         // Cached main camera; refreshed only when null (e.g. after a scene reload) to avoid
         // paying a Camera.main lookup every single frame.
