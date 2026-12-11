@@ -1,3 +1,40 @@
+## [2.0.84] - 2026-12
+
+### Fixed
+- **La primera panoramica de la sesion llegaba 11,5 s tarde por un plazo de permisos que no
+  le hacia falta.** `WaitAndCreatePanorama` y `WaitAndCreateDwellPanorama` estaban detras de
+  `WaitUntil(VRPermissionsHandler.IsReady)` en `GossipManager`, y ese gestor suelta `IsReady`
+  **a los 10 s** cuando algun permiso pedido no puede concederse -`VRPermissionsHandler:88`-.
+  Las panoramicas no dependen de ningun permiso: capturan la escena desde la camara del
+  jugador, no la mirada ni el passthrough. Ahora suben por encima del plazo, **en pareja**.
+  Medido el 11-dic-2026 en un Quest 3 con 2.0.83: de `[GossipID]` -donde `SessionManager`
+  pone `IsSessionReady`- a `[HeatmapPanorama] Start`, **11,537 s**, con la escena corriendo a
+  **73 fps durante todo el hueco** y una rafaga de `Start()` de varios componentes al final.
+  Sobre 60 sesiones con `auto` en `gossip_beta`, ese hueco iba de 3.386 a 11.454 ms, con
+  **18 sesiones en una banda de 411 ms** alrededor de 11,2 s: la forma de un temporizador
+  fijo, no de la red. `SdkInitMs` descarta que el retraso este en el arranque del SDK: es
+  constante -p50 4.682 ms en 87 de 87 sesiones- y los grupos rapido y lento se diferencian
+  en **24 ms**.
+  Suben las dos juntas a proposito: si subiera solo el `auto`, no encontraria ninguna zona
+  del `dwell` en su comprobacion de retirada, dispararia igual, y el `dwell` llegaria 10 s
+  despues. Serian dos fotos del mismo sitio y el cambio no valdria para nada.
+  `WaitAndCreateHeatmap` -que va con `ImageCaptureAllowed`- y `WaitAndAutoAddTrackers` se
+  quedan detras del plazo: esos si dependen de los permisos.
+  La comprobacion de `Settings` pasa a DESPUES del `await`. Adelantada con el resto, podia
+  correr con `Gossip.Instance` aun nulo y retornar sin crear nada; y un `throw` dentro de un
+  `UniTaskVoid` es igual de silencioso que ese `return`. Lo que no se toca: los cuatro
+  interruptores de `VRPermissionsHandler` se quedan como estan, porque en unas gafas esos
+  permisos si se requieren y en otras no.
+
+### Changed
+- **Nota que faltaba en la seccion de la 2.0.83.** El plazo de gracia que el `auto` arma
+  tiene una tercera cosa que concede, ademas de las dos ya escritas alli: la foto de respaldo
+  se toma hasta `plazo x velocidad` metros mas adelante, o sea **hasta 4,4 m** al tope de
+  2,5 m/s que registra `RigVelMaxMs`. Medido el 11-dic-2026: una pasada con el stick sin
+  soltar disparo a 31,08 m del punto de aparicion, pero de esos, **al menos 26,7 ya estaban
+  ahi antes del cambio** -el instante en que la 2.0.82 habria disparado es el log
+  `[HeatmapPanorama] Start`, 1,762 s antes del disparo real-.
+
 ## [2.0.83] - 2026-12
 
 ### Changed

@@ -208,12 +208,22 @@ private bool panoramaCreated;
             // que si depende de los permisos -captura de gaze, heatmap de escena, alta de
             // trackers- sigue detras del WaitUntil.
             StartSubscriptions();
+            // Las panoramicas NO dependen de ningun permiso: capturan la escena desde la
+            // camara del jugador, no la mirada ni el passthrough. Detras del WaitUntil
+            // pagaban el plazo de VRPermissionsHandler -10 s enteros cuando algun permiso
+            // pedido no puede concederse- y la primera foto de la sesion llegaba tarde.
+            // Medido el 11-dic-2026 en gafas: de [GossipID] a [HeatmapPanorama] Start,
+            // 11,537 s, con la escena corriendo a 73 fps durante todo el hueco.
+            //
+            // Las dos van JUNTAS. Si subiera solo el auto, no encontraria ninguna zona del
+            // dwell en su comprobacion de retirada, dispararia igual, y el dwell llegaria
+            // 10 s mas tarde: dos fotos del mismo sitio y el cambio sin efecto.
+            WaitAndCreatePanorama().Forget();
+            WaitAndCreateDwellPanorama().Forget();
 
             yield return new WaitUntil(() => VRPermissionsHandler.IsReady);
 
             WaitAndCreateHeatmap().Forget();
-            WaitAndCreatePanorama().Forget();
-            WaitAndCreateDwellPanorama().Forget();
             WaitAndAutoAddTrackers().Forget();
         }
 
@@ -236,9 +246,9 @@ private bool panoramaCreated;
 
 private async UniTaskVoid WaitAndCreatePanorama()
 {
-if (Gossip == null || Gossip.Instance.Settings == null) return;
 // NOTE: intentionally NOT gated to Production -- the panorama pipeline is validated in dev.
 await UniTask.WaitUntil(() => Gossip != null && Gossip.IsSessionReady);
+if (Gossip == null || Gossip.Instance.Settings == null) return;
 if (panoramaCreated) return;
 panoramaCreated = true;
 var go = new GameObject("GossipHeatmapPanoramaCapture");
@@ -248,10 +258,10 @@ go.AddComponent<GossipSDK.Heatmaps.HeatmapPanoramaAutoCapture>();
 
         private async UniTaskVoid WaitAndCreateDwellPanorama()
         {
-            if (Gossip == null || Gossip.Instance.Settings == null) return;
             // NOTE: intentionally NOT gated to Production, same as WaitAndCreatePanorama --
             // this is the auto-detection/trickle layer on top of the same dev-validated pipeline.
             await UniTask.WaitUntil(() => Gossip != null && Gossip.IsSessionReady);
+            if (Gossip == null || Gossip.Instance.Settings == null) return;
             if (dwellPanoramaCreated) return;
             dwellPanoramaCreated = true;
             var go = new GameObject("GossipHeatmapDwellPanoramaCapture");
