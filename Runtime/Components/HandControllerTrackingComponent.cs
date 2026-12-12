@@ -26,6 +26,22 @@ public class HandControllerTrackingComponent : MonoBehaviour
     private int sinSeguirIzq, sinSeguirDer;
     private int suprimidasIzq, suprimidasDer;
 
+    // LA CUARTA SENAL. No es un silencio: cuando esta sube, la fila se
+    // emite igual. isTracked puede bajar con la pose todavia llegando, asi
+    // que ese tick cuenta aqui Y en la rama que le toque, y por eso NO
+    // entra en esperadas = emitidas + suprimidas + sinSeguir.
+    //
+    // Tambien acumulado desde que desperto el componente.
+    private int noSeguidasIzq, noSeguidasDer;
+
+    // Mano o mando, ultimo valor conocido: la fila de cierre puede salir con
+    // el dispositivo ya desenumerado, y entonces el proveedor no lo sabe.
+    private bool? esManoIzq, esManoDer;
+
+    // Se mide POR MANO, y solo cuando el dispositivo publica la bandera: si no
+    // la publica, el contador no es cero, es NO MEDIDO. Ver NoSeguidas.
+    private bool haySegIzq, haySegDer;
+
     private void Start()
     {
     }
@@ -57,6 +73,46 @@ public class HandControllerTrackingComponent : MonoBehaviour
         // deja presencia a null y conserva el comportamiento anterior.
         var presencia = provider as IHandControllerPresence;
 
+        // EL TIPO Y LA BANDERA DEL DISPOSITIVO, AL LADO DE LA PRESENCIA.
+        //
+        // Va ANTES de la cadena y no como una rama suya a proposito: una
+        // rama nueva se comeria la fila -con el mando escondido la pose
+        // seguia llegando y la fila salia igual- y eso moveria el eje de
+        // disponibilidad, que es lo que este cambio promete no tocar.
+        //
+        // La guarda de EmitirCierre no hace falta tocarla: un tick que sube
+        // noSeguidas o emite su fila -y entonces el contador viaja en ella-
+        // o cae en una de las tres ramas, que si estan en esa guarda.
+        var seguimiento = provider as IHandControllerTracking;
+        if (seguimiento != null)
+        {
+            esManoIzq = seguimiento.IsLeftHand ?? esManoIzq;
+            esManoDer = seguimiento.IsRightHand ?? esManoDer;
+
+            // Solo cuenta cuando el dispositivo DICE que no lo sigue, y solo
+            // se da por medido cuando responde algo. Un null -no enumerado, o
+            // plataforma que no publica la bandera- no es una perdida, y
+            // tampoco es un cero: es que ahi no hay medida.
+            //
+            // Por mano y no por proveedor: una mano puede publicar la bandera
+            // y la otra no, y un 0 de la segunda se leeria como sin perdida.
+            var seguidaIzq = seguimiento.IsLeftTracked;
+            if (seguidaIzq.HasValue)
+            {
+                haySegIzq = true;
+                if (!seguidaIzq.Value)
+                    noSeguidasIzq++;
+            }
+
+            var seguidaDer = seguimiento.IsRightTracked;
+            if (seguidaDer.HasValue)
+            {
+                haySegDer = true;
+                if (!seguidaDer.Value)
+                    noSeguidasDer++;
+            }
+        }
+
         // Las tres ramas estaban colapsadas en un && que cortocircuitaba: no
         // habia pose y pose repetida caian en el mismo sitio, sin contarse.
         // La condicion de emitir no cambia; solo se separa el porque del no.
@@ -74,7 +130,8 @@ public class HandControllerTrackingComponent : MonoBehaviour
         }
         else
         {
-            Send("left",  lPos, lRot, sinDispositivoIzq, sinSeguirIzq, suprimidasIzq);
+            Send("left", lPos, lRot, sinDispositivoIzq, sinSeguirIzq,
+                 suprimidasIzq, NoSeguidas(haySegIzq, noSeguidasIzq), esManoIzq);
         }
 
         if (presencia != null && !presencia.IsRightPresent)
@@ -91,7 +148,8 @@ public class HandControllerTrackingComponent : MonoBehaviour
         }
         else
         {
-            Send("right", rPos, rRot, sinDispositivoDer, sinSeguirDer, suprimidasDer);
+            Send("right", rPos, rRot, sinDispositivoDer, sinSeguirDer,
+                 suprimidasDer, NoSeguidas(haySegDer, noSeguidasDer), esManoDer);
         }
     }
 
@@ -144,8 +202,21 @@ public class HandControllerTrackingComponent : MonoBehaviour
         return repetida;
     }
 
+    /*
+     * CERO NO ES LO MISMO QUE NO MEDIDO.
+     *
+     * Si el proveedor no implementa IHandControllerTracking, o si el
+     * dispositivo no publica isTracked, el contador no se mueve nunca, y
+     * mandar 0 ahi se leeria como medido y sin perdida. Por mano, y null
+     * hasta que ESA mano responda algo.
+     */
+    private int? NoSeguidas(bool hay, int valor)
+    {
+        return hay ? (int?)valor : null;
+    }
     private void Send(string hand, Vector3 pos, Quaternion rot,
-                      int sinDispositivo, int sinSeguir, int suprimidas)
+                      int sinDispositivo, int sinSeguir, int suprimidas,
+                      int? noSeguidas, bool? esMano)
     {
         float elevation = 0f;
 
@@ -220,6 +291,8 @@ public class HandControllerTrackingComponent : MonoBehaviour
                 TicksSinDispositivo = sinDispositivo,
                 TicksSinSeguir = sinSeguir,
                 TicksSuprimidas = suprimidas,
+                TicksNoSeguidas = noSeguidas,
+                EsMano = esMano,
                 TimestampUtc = System.DateTime.UtcNow.ToString("o")
             });
     }
@@ -288,7 +361,8 @@ public class HandControllerTrackingComponent : MonoBehaviour
                              || sinSeguirIzq != cierreSegIzq
                              || suprimidasIzq != cierreSupIzq))
         {
-            if (SendCierre("left",  sinDispositivoIzq, sinSeguirIzq, suprimidasIzq))
+            if (SendCierre("left", sinDispositivoIzq, sinSeguirIzq, suprimidasIzq,
+                           NoSeguidas(haySegIzq, noSeguidasIzq), esManoIzq))
             {
                 cierreDispIzq = sinDispositivoIzq;
                 cierreSegIzq = sinSeguirIzq;
@@ -300,7 +374,8 @@ public class HandControllerTrackingComponent : MonoBehaviour
                              || sinSeguirDer != cierreSegDer
                              || suprimidasDer != cierreSupDer))
         {
-            if (SendCierre("right", sinDispositivoDer, sinSeguirDer, suprimidasDer))
+            if (SendCierre("right", sinDispositivoDer, sinSeguirDer, suprimidasDer,
+                           NoSeguidas(haySegDer, noSeguidasDer), esManoDer))
             {
                 cierreDispDer = sinDispositivoDer;
                 cierreSegDer = sinSeguirDer;
@@ -320,7 +395,8 @@ public class HandControllerTrackingComponent : MonoBehaviour
      * EnableDebug fuera de Development, y esta linea es la que explica una
      * fila que no aparece.
      */
-    private bool SendCierre(string hand, int sinDispositivo, int sinSeguir, int suprimidas)
+    private bool SendCierre(string hand, int sinDispositivo, int sinSeguir,
+                            int suprimidas, int? noSeguidas, bool? esMano)
     {
         var tracker = Gossip.Instance?.HandControllerTracker;
         if (tracker == null)
@@ -344,6 +420,8 @@ public class HandControllerTrackingComponent : MonoBehaviour
                 TicksSinDispositivo = sinDispositivo,
                 TicksSinSeguir = sinSeguir,
                 TicksSuprimidas = suprimidas,
+                TicksNoSeguidas = noSeguidas,
+                EsMano = esMano,
                 TimestampUtc = System.DateTime.UtcNow.ToString("o")
             });
 

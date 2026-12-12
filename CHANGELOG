@@ -1,3 +1,41 @@
+## [2.0.85] - 2026-12
+
+### Added
+- **La cuarta senal de la mano: `TicksNoSeguidas` y `EsMano`.** `TicksSinSeguir` sale a
+cero en las 32 sesiones medibles del corpus, y no es que no haya perdida de seguimiento:
+es que el SDK preguntaba por la bandera equivocada. `TryGetPose` mira `trackingState`, y
+esa condicion no se cumplio **ni una vez** durante una perdida real.
+Medido el 12-12-2026 en un Quest 3 con una sonda temporal, 180 ticks a 0,5 s por corrida:
+con el mando izquierdo escondido, `CommonUsages.isTracked` bajo a false en **37 ticks**
+-racha de **24 seguidos, 12,0 s**- mientras `trackingState` seguia diciendo
+Position+Rotation en los 37, asi que la fila se emitia igual y la perdida no quedaba en
+ningun contador. Con hand tracking las dos banderas **coinciden** -8 de 8 en la mano
+izquierda, 18 de 18 en la derecha-, y ahi la oclusion la delata la pose congelada: 16
+ticks seguidos de pose identica, que ya caen en `TicksSuprimidas`. Mano y mando fallan
+**al reves**, y por eso hacen falta los dos campos: sin saber el tipo de dispositivo, una
+pose repetida no se distingue de un mando apoyado en la mesa, que esta quieto a proposito.
+`TicksNoSeguidas` **no es un silencio**: no excluye a los otros tres, no entra en
+`esperadas = emitidas + suprimidas + sinSeguir` y **el eje de disponibilidad no se mueve**.
+Una mano que existe sigue contando como disponible; la perdida de seguimiento es calidad,
+que es otra pregunta.
+Los dos campos viajan nullable y **por mano**: si el proveedor no implementa
+`IHandControllerTracking`, o si esa mano no publica `isTracked`, el campo va ausente,
+que es NO MEDIDO, no cero.
+Limite conocido: la oclusion de un mando solo es visible unos **12 s**; despues el
+dispositivo se desenumera y pasa a ser ausencia -`TicksSinDispositivo`-, no perdida. Y el
+contador arrastra una cabeza de arranque: en la corrida medida, 10 de los 37 ticks son los
+primeros cinco segundos, con el mando ya enumerado y todavia sin seguir.
+- **`IHandControllerTracking`**, interfaz nueva con `IsLeftTracked`, `IsRightTracked`,
+`IsLeftHand` y `IsRightHand`. Va aparte y no como miembros de
+`IHandControllerPoseProvider` por la misma razon que `IHandControllerPresence`: esa
+interfaz es publica y anadirle un miembro rompe la compilacion de quien la implemente. Un
+proveedor que no la implemente conserva el comportamiento anterior.
+
+### Changed
+- `HandControllerTrackingComponent` lee las dos banderas **antes** de la cadena de ramas,
+no como una rama nueva suya: una rama nueva se habria comido la fila -con el mando
+escondido la pose seguia llegando- y eso si habria movido el eje de disponibilidad.
+
 ## [2.0.84] - 2026-12
 
 ### Fixed

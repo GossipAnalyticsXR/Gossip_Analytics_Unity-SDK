@@ -4,7 +4,7 @@ using GossipSDK.Core.XR;
 
 namespace GossipSDK.XR
 {
-    public sealed class OpenXRHandControllerPoseProvider : IHandControllerPoseProvider, IHandControllerPresence
+    public sealed class OpenXRHandControllerPoseProvider : IHandControllerPoseProvider, IHandControllerPresence, IHandControllerTracking
     {
         private InputDevice left;
         private InputDevice right;
@@ -43,6 +43,82 @@ namespace GossipSDK.XR
                 EnsureDevices();
                 return right.isValid;
             }
+        }
+
+        /*
+         * SEGUIDO: el sistema DICE que lo esta viendo. Distinto de enumerado.
+         *
+         * CommonUsages.isTracked no es trackingState, y en un mando no dicen
+         * lo mismo: medido el 12-12-2026 en Quest 3, con el mando izquierdo
+         * escondido isTracked bajo a false 37 ticks -racha de 24, 12,0 s- y
+         * trackingState siguio completo en los 37. Por eso TryGetPose, que
+         * mira trackingState, no veia nada.
+         *
+         * null cuando el dispositivo no esta enumerado o no publica la
+         * bandera: un false ahi seria una perdida inventada.
+         */
+        public bool? IsLeftTracked
+        {
+            get
+            {
+                EnsureDevices();
+                return Seguido(left);
+            }
+        }
+
+        public bool? IsRightTracked
+        {
+            get
+            {
+                EnsureDevices();
+                return Seguido(right);
+            }
+        }
+
+        /*
+         * MANO O MANDO, de la caracteristica HandTracking del dispositivo.
+         *
+         * Medido el 12-12-2026: el hand tracking se enumera como Hand
+         * Interaction OpenXR con caracteristicas HeldInHand, HandTracking,
+         * TrackedDevice; el mando, como Oculus Touch Controller OpenXR con
+         * HeldInHand, TrackedDevice, Controller.
+         */
+        public bool? IsLeftHand
+        {
+            get
+            {
+                EnsureDevices();
+                return EsMano(left);
+            }
+        }
+
+        public bool? IsRightHand
+        {
+            get
+            {
+                EnsureDevices();
+                return EsMano(right);
+            }
+        }
+
+        private static bool? Seguido(InputDevice device)
+        {
+            if (!device.isValid)
+                return null;
+
+            bool seguido;
+            if (!device.TryGetFeatureValue(CommonUsages.isTracked, out seguido))
+                return null;
+
+            return seguido;
+        }
+
+        private static bool? EsMano(InputDevice device)
+        {
+            if (!device.isValid)
+                return null;
+
+            return (device.characteristics & InputDeviceCharacteristics.HandTracking) != 0;
         }
 
         public OpenXRHandControllerPoseProvider()

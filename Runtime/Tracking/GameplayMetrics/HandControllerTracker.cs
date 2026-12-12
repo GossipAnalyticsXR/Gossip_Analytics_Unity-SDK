@@ -118,6 +118,34 @@ namespace GossipSDK.Tracking.GameplayMetrics
                 get; set;
             }
 
+            // LA CUARTA SENAL, Y NO ES UN SILENCIO.
+            //
+            // Las tres de arriba se excluyen entre si: un tick cae en una y
+            // en una sola. Esta no. Es un hecho del dispositivo -la bandera
+            // isTracked- que puede acompanar a cualquiera de ellas, asi que
+            // NO entra en esperadas = emitidas + suprimidas + sinSeguir, y
+            // el eje de disponibilidad no se mueve.
+            //
+            // Medido el 12-12-2026 en Quest 3: con el mando escondido esta
+            // bandera bajo 37 ticks -24 seguidos, 12,0 s- mientras
+            // trackingState seguia diciendo Position+Rotation, o sea que la
+            // fila se emitia igual y la perdida no quedaba en ningun sitio.
+            //
+            // Nullable y no int: un proveedor que no implemente
+            // IHandControllerTracking manda ausente, que es NO MEDIDO. Un 0
+            // ahi diria medido y sin perdida, que es lo contrario.
+            public int? TicksNoSeguidas
+            {
+                get; set;
+            }
+
+            // Mano o mando, de la caracteristica HandTracking. Sin esto una
+            // pose repetida no se distingue de un mando apoyado en la mesa.
+            public bool? EsMano
+            {
+                get; set;
+            }
+
             public string SceneName
             {
                 get; set;
