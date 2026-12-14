@@ -94,7 +94,7 @@ namespace GossipSDK.Tracking.GameplayMetrics
             public const string CompletedCategory = "CompleteLevel";
         }
         /// <summary>
-        /// El vocabulario de los cursos: las dos categorias que leen las cards
+        /// El vocabulario de los cursos: las categorias que leen las cards
         /// Approved y Suspended del panel.
         ///
         /// El valor de aprobado lleva una sola p. Es una errata, pero es la que
@@ -111,6 +111,18 @@ namespace GossipSDK.Tracking.GameplayMetrics
             public const string EventName = "Training";
             public const string ApprovedCategory = "Aproved";
             public const string SuspendedCategory = "Suspended";
+            /*
+            * Las tres que llenan Repeats y Done en la tabla de participantes.
+            *
+            * Done es COMPLETION, no nota: Finished sobre Finished mas Incomplete.
+            * Un intento puede terminarse y aun asi suspenderse, y por eso Result
+            * va aparte. Es la misma separacion que hacen cmi5 y xAPI entre
+            * completion y success -su propio ejemplo se titula Failed But
+            * Completed-, y el panel la respeta.
+            */
+            public const string RepeatCategory = "Repeats";
+            public const string FinishedCategory = "Finished";
+            public const string IncompleteCategory = "Incomplete";
         }
 
         /// <summary>
@@ -166,6 +178,47 @@ namespace GossipSDK.Tracking.GameplayMetrics
         public void CaptureTrainingSuspended(string label = null, Dictionary<string, object> properties = null)
         {
             CaptureEvent(TrainingEvents.EventName, TrainingEvents.SuspendedCategory, label, null, properties);
+        }
+        /// <summary>
+        /// El participante vuelve a entrar en este modulo.
+        /// 
+        /// Cuando una reentrada cuenta como repeticion lo decide el training y
+        /// sus permisos: a veces se repite despues de aprobarlo y a veces
+        /// porque no se dejo terminar. Las dos son repeticiones, y el SDK no
+        /// elige por ti: llama a esto cuando TU training lo considere una.
+        /// 
+        /// La columna Repeats suma una por llamada.
+        /// </summary>
+        public void CaptureTrainingRepeat(string label = null, Dictionary<string, object> properties = null)
+        {
+            CaptureEvent(TrainingEvents.EventName, TrainingEvents.RepeatCategory, label, null, properties);
+        }
+
+        /// <summary>
+        /// Este intento llego al final del modulo.
+        /// 
+        /// Es COMPLETION, no nota: terminar y aprobar son cosas distintas, asi
+        /// que esto no sustituye a CaptureTrainingApproved ni lo implica.
+        /// 
+        /// Una llamada por intento que acaba, y la contraria para el que no:
+        /// Finished o CaptureTrainingIncomplete, nunca las dos ni ninguna. De
+        /// ahi sale Done, que se pinta Finished sobre Finished mas Incomplete.
+        /// </summary>
+        public void CaptureTrainingFinished(string label = null, Dictionary<string, object> properties = null)
+        {
+            CaptureEvent(TrainingEvents.EventName, TrainingEvents.FinishedCategory, label, null, properties);
+        }
+
+        /// <summary>
+        /// Este intento acabo sin llegar al final del modulo.
+        /// 
+        /// Incluye el abandono: salirse a la mitad es un intento que termina,
+        /// y cuenta en el denominador de Done. Un intento que acaba sin que
+        /// nadie lo declare no existe para el panel.
+        /// </summary>
+        public void CaptureTrainingIncomplete(string label = null, Dictionary<string, object> properties = null)
+        {
+            CaptureEvent(TrainingEvents.EventName, TrainingEvents.IncompleteCategory, label, null, properties);
         }
 
         public int GetPendingCountSafe()

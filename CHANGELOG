@@ -1,3 +1,69 @@
+## [2.0.86] - 2026-12
+
+### Added
+- **Vocabulario tipado para las columnas Repeats y Done.** El backend cuenta
+  `Category` igual a `Repeats`, `Finished` e `Incomplete` desde hace meses, y el
+  SDK no nombraba ninguna de las tres: barrido completo del 14-dic-2026, 192 de
+  192 ficheros leidos, 0 fallos, **cero apariciones**. Consecuencia medida en el
+  panel de dev con un participante de 7 intentos y 144 pasos: `Repeats` salia 0 y
+  `Done` salia un guion, no porque faltara el dato sino porque nadie podia
+  emitirlo sin inventarse el literal a mano. Ahora hay tres constantes en
+  `TrainingEvents` y tres metodos: `CaptureTrainingRepeat`,
+  `CaptureTrainingFinished` y `CaptureTrainingIncomplete`.
+- **Done es completion, no nota.** `Finished` sobre `Finished` mas `Incomplete`,
+  independiente de aprobado o suspendido, que siguen en `Result`. Es la misma
+  separacion que hacen cmi5 y xAPI entre `completion` y `success`, donde un
+  intento puede estar completado y suspendido a la vez -su propio ejemplo se
+  titula "Failed But Completed"-. Por eso un intento que acaba declara `Finished`
+  o `Incomplete`, nunca los dos ni ninguno, y el abandono cuenta como intento.
+- **Un sample que llama a los cinco verbos: `TrainingDemoUI`.** Hasta ahora ninguno
+  llamaba a la familia Training, ni siquiera a Approved o Suspended, y el sample es lo
+  que copia quien integra: un literal mal escrito se guarda tan contento, no da error en
+  ningun sitio y aparece semanas despues como una columna vacia. El demo no escribe ni
+  una sola categoria a mano -las lee de `TrainingEvents`- y se arrastra a cualquier
+  GameObject, sin Canvas ni prefab, para que el ejemplo sea el codigo y no el montaje.
+
+### Fixed
+
+- **El log de diagnostico de `RealityModeMonitor` ya no escribe por fotograma.**
+  La linea con `mode`, `source`, `ptRaw` y `device` vivia dentro de
+  `DetectCurrentMode()`, que `Update()` llama cada fotograma, asi que con
+  `EnableDebug` encendido salian unas 70 lineas por segundo. Medido el
+  14-dic-2026 en un Quest 3: el buffer de logcat se quedaba en **18 segundos de
+  historia** -de 22:38:05,950 a 22:38:23,276- y una corrida de tres minutos no
+  se podia reconstruir despues; subirlo con `logcat -G` no sobrevive a un
+  reinicio del casco. Ahora se compara la linea ENTERA contra la ultima
+  registrada y solo se escribe si cambio, asi que un cambio en `source`, en
+  `ptRaw` o en el dispositivo sigue apareciendo y no se pierde ningun dato de
+  diagnostico, solo la repeticion. El log de transiciones no se toca: ese ya
+  saltaba solo al cambiar de modo. `EnableDebug` es del integrador y no se
+  toca tampoco: lo que estaba mal era el sitio del log, no el interruptor.
+- **La nota de los 12 s de la 2.0.85 describia mal un caso que ahora si esta
+medido: un mando que las camaras no ven acaba DESAPARECIENDO.** Aquella entrada
+decia que la oclusion de un mando solo es visible unos 12 s y que "despues el
+dispositivo se desenumera y pasa a ser ausencia". El numero no salia de ninguna
+medicion, pero la segunda mitad de la frase apuntaba al sitio correcto.
+Medido con una sonda temporal en tres oclusiones continuas del 14-dic-2026, cada
+una con el otro mando como control dentro de la misma corrida:
+  - **El mando ocluido deja de reportarse del todo** -`isValid` a 0- en **3 de 3**
+    corridas. El mando de control no fallo ni un solo tick en ninguna de las tres.
+  - **Moverlo no lo evita.** Escondido y moviendose sin parar desaparecio igual, y
+    la posicion registrada dice que iba a 0,36 m/s en el momento de irse.
+  - **La ausencia no es terminal.** Duro del orden de dos minutos, y el mando
+    volvio en las dos corridas que tenian ventana suficiente por delante; volver
+    le costo decenas de segundos desde que se saco a la vista.
+  - **`isTracked` NO es la senal de este caso.** Sale como un intermedio corto y no
+    siempre sale: en una de las tres el mando paso de seguirse bien a no existir
+    sin pasar por ahi.
+**Lo que esto pide de un detector:** la perdida real de un mando **llega como
+ausencia, no como `isTracked=0`**. Quien solo mire esa bandera no la ve.
+**Y lo que esta entrada NO publica: umbrales.** Cuanto tarda en desaparecer y
+cuanto en volver dependen de lo que haga la persona, no del aparato, y las tres
+corridas dan cifras distintas. Por que el runtime lo suelta tampoco esta medido.
+Las cifras contadas en ticks son ademas cotas inferiores: `WaitForSeconds(0,5)`
+espera AL MENOS 0,5 s y resuelve en el fotograma siguiente, y con reloj el tick
+real va de 0,400 a 0,700 s con media de 0,510 s.
+
 ## [2.0.85] - 2026-12
 
 ### Added

@@ -21,6 +21,23 @@ namespace GossipSDK.Components
         private Component arCameraManager;
         private float lastSourceScan = -999f;
 
+        // La ultima linea de diagnostico que se registro, para no repetirla.
+        //
+        // Este log vive dentro de DetectCurrentMode(), que Update() llama CADA
+        // FOTOGRAMA, asi que con EnableDebug encendido escribia unas 70 lineas por
+        // segundo. Medido el 14-dic-2026 en un Quest 3: el buffer de logcat se
+        // quedaba en 18 segundos de historia -de 22:38:05,950 a 22:38:23,276- y una
+        // corrida de tres minutos no se podia reconstruir despues. El buffer se
+        // puede subir con logcat -G, pero eso no sobrevive a un reinicio del casco.
+        //
+        // Se compara la linea ENTERA y no solo el modo, asi que un cambio en source,
+        // en ptRaw o en el dispositivo sigue apareciendo: no se pierde ningun dato
+        // de diagnostico, solo la repeticion.
+        //
+        // El log de SendTransition no se toca: ese ya salta solo cuando el modo
+        // cambia, que es lo que esta bien hecho.
+        private string ultimaLineaDeDebug;
+
         private RealityModeTracker tracker => Gossip.Instance?.RealityModeTracker;
 
         private void Start()
@@ -126,7 +143,15 @@ namespace GossipSDK.Components
             string mode = passthroughActive ? "MR" : "VR";
 
             if (Gossip.Instance?.Settings?.EnableDebug == true)
-                Debug.Log($"[RealityModeMonitor] mode={mode} source={source} ptRaw={raw} device={UnityEngine.XR.XRSettings.loadedDeviceName}");
+            {
+                string linea = $"[RealityModeMonitor] mode={mode} source={source} ptRaw={raw} device={UnityEngine.XR.XRSettings.loadedDeviceName}";
+            
+                if (linea != ultimaLineaDeDebug)
+                {
+                    ultimaLineaDeDebug = linea;
+                    Debug.Log(linea);
+                }
+            }
 
             return mode;
         }
